@@ -89,9 +89,13 @@ export async function crossrefReport(store: Store, sources: Source[]): Promise<R
   const lines: string[] = [];
   for (const source of sources) {
     const run = await lastRun(store, source.id, 'crossref');
+    // Some works are registered twice, with and without a final dot in the DOI. They are one work
+    // in the comparison, but two records.
+    let stored = 0;
     const crossref = new Set<string>();
     const found = { abstract: 0, received: 0, accepted: 0 };
     for await (const record of harvestRecords(store, source.id, 'crossref')) {
+      stored++;
       crossref.add(normalizeDoi(record.externalId) ?? record.externalId);
       const payload = record.payload as CrossrefPayload;
       if (payload.abstract) found.abstract++;
@@ -117,6 +121,7 @@ export async function crossrefReport(store: Store, sources: Source[]): Promise<R
       name: source.nameOriginal,
       status: run?.status ?? 'not started',
       works_per_issn: totals.map(([issn, total]) => `${issn}: ${total ?? '?'}`).join('; '),
+      crossref_records: stored,
       crossref_works: crossref.size,
       openalex_works: openalex.size + withoutDoi,
       in_both: both,
@@ -136,12 +141,12 @@ export async function crossrefReport(store: Store, sources: Source[]): Promise<R
       lines.push(`ISSN without works: ${source.id} (${unknown.join(', ')})`);
     }
     // Equal totals that also equal the number of stored works mean the same works.
-    if (totals.some(([, total]) => total && total !== crossref.size)) {
+    if (totals.some(([, total]) => total && total !== stored)) {
       const list = totals.map(([issn, total]) => `${issn}: ${total}`).join(', ');
-      lines.push(`ISSNs return different works: ${source.id} (${list}; stored ${crossref.size})`);
+      lines.push(`ISSNs return different works: ${source.id} (${list}; stored ${stored})`);
     }
-    if (crossref.size < largest) {
-      lines.push(`Incomplete: ${source.id} has ${crossref.size} of ${largest}`);
+    if (stored < largest) {
+      lines.push(`Incomplete: ${source.id} has ${stored} of ${largest}`);
     }
   }
 

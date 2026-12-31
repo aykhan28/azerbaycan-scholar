@@ -107,6 +107,15 @@ describe('harvestCrossref', () => {
     );
   });
 
+  it('counts a DOI registered with and without a final dot as one complete work', async () => {
+    mock = await startCrossrefMock({ [PRINT]: [{ DOI: '10.1234/a' }, { DOI: '10.1234/a.' }] });
+    await store.upsertSource(base);
+    await harvest();
+    const { rows, lines } = await report();
+    expect(rows).toMatchObject([{ crossref_records: 2, crossref_works: 1 }]);
+    expect(lines).toHaveLength(2);
+  });
+
   it('reports ISSNs that Crossref does not know', async () => {
     mock = await startCrossrefMock({ [PRINT]: items(2) });
     await store.upsertSource({ ...base, issns: [PRINT, ONLINE] });
