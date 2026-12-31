@@ -11,6 +11,8 @@ try {
   const applied = migrate(db, migrationsDirectory());
   for (const name of applied) console.log(`Applied ${name}`);
   if (applied.length === 0) console.log('Nothing to apply');
+  // Rebuilt tables leave their old pages in the file.
+  else db.exec('VACUUM');
 } finally {
   db.close();
 }

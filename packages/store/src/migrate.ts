@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import type { Database } from 'better-sqlite3';
 
 interface Migration {
@@ -55,6 +56,7 @@ export function migrate(db: Database, directory: string): string[] {
   db.exec(
     'CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TEXT NOT NULL)',
   );
+  db.function('gzip', { deterministic: true }, (text) => gzipSync(text as string));
   const record = db.prepare(
     'INSERT INTO schema_migrations (name, checksum, applied_at) VALUES (?, ?, ?)',
   );

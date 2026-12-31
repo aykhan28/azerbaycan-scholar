@@ -7,6 +7,12 @@ const TIMEOUT_MS = 60_000;
 /** The server refused this request; other requests may still work. */
 export class HttpError extends Error {
   override name = 'HttpError';
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 /** Nothing more can be fetched now: the budget is spent, the key is refused or the net is down. */
@@ -17,6 +23,8 @@ export class HarvestStoppedError extends Error {
 export interface HttpClientOptions {
   userAgent: string;
   headers?: Record<string, string>;
+  /** Values that must never appear in an error message, such as an API key. */
+  secrets?: string[];
   /** Shortest time between the starts of two requests. */
   minIntervalMs: number;
   fetch?: typeof fetch;
@@ -53,6 +61,8 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
   const now = options.now ?? Date.now;
   const sleep =
     options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const redact = (text: string) =>
+    (options.secrets ?? []).reduce((result, secret) => result.replaceAll(secret, '***'), text);
   let nextStart = 0;
   let requestCount = 0;
 
@@ -77,15 +87,19 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         let problem: string;
         let waitMs: number | null = null;
         let networkError: unknown;
+        let status = 0;
         try {
           const response = await attempt(url);
           if (response.ok) return await response.json();
 
-          problem = `HTTP ${response.status} ${describe(await response.text())}`.trim();
+          status = response.status;
+          problem = redact(`HTTP ${status} ${describe(await response.text())}`.trim());
           if (response.status === 401 || response.status === 403) {
             throw new HarvestStoppedError(problem);
           }
-          if (response.status !== 429 && response.status < 500) throw new HttpError(problem);
+          if (response.status !== 429 && response.status < 500) {
+            throw new HttpError(problem, status);
+          }
           waitMs = retryAfterMs(response, now());
           if (waitMs !== null && waitMs > MAX_RETRY_AFTER_MS) {
             const minutes = Math.ceil(waitMs / 60_000);
@@ -94,13 +108,15 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         } catch (error) {
           if (error instanceof HttpError || error instanceof HarvestStoppedError) throw error;
           networkError = error;
-          problem = `Network error: ${error instanceof Error ? error.message : String(error)}`;
+          problem = redact(
+            `Network error: ${error instanceof Error ? error.message : String(error)}`,
+          );
         }
 
         if (failures === MAX_ATTEMPTS) {
           const message = `${problem} (gave up after ${MAX_ATTEMPTS} attempts)`;
           if (networkError) throw new HarvestStoppedError(message, { cause: networkError });
-          throw new HttpError(message);
+          throw new HttpError(message, status);
         }
         const backoff = Math.min(1000 * 2 ** (failures - 1), MAX_BACKOFF_MS);
         await sleep(Math.max(waitMs ?? 0, backoff * (1 + Math.random() / 4)));

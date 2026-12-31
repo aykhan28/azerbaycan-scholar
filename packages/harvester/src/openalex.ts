@@ -1,6 +1,11 @@
-import type { HarvestRecordInput, HarvestRun, Source, Store } from '@azerbaycan-scholar/store';
+import type { HarvestRecordInput, Source } from '@azerbaycan-scholar/store';
 import { z } from 'zod';
-import { HarvestStoppedError, type HttpClient } from './http-client.ts';
+import {
+  harvestSources,
+  type HarvestOptions,
+  type HarvestSummary,
+  type RunPosition,
+} from './harvest-sources.ts';
 
 export const OPENALEX_URL = 'https://api.openalex.org';
 
@@ -27,33 +32,13 @@ const workPageSchema = z.object({
 
 type OpenAlexSource = z.output<typeof sourcePageSchema>['results'][number];
 
-export interface OpenAlexOptions {
-  store: Store;
-  client: HttpClient;
+export interface OpenAlexOptions extends HarvestOptions {
   /** Cursor paging needs a key; without one the harvester uses page numbers. */
   hasApiKey: boolean;
-  /** Continue unfinished runs and skip sources whose last run succeeded. */
-  resume: boolean;
-  log: (line: string) => void;
-  baseUrl?: string;
-}
-
-export interface OpenAlexSummary {
-  succeeded: string[];
-  /** Skipped by `resume` because their last run succeeded. */
-  alreadyDone: string[];
-  failed: { id: string; reason: string }[];
-  /** Not reached, because the harvest had to stop. */
-  notReached: string[];
-  stopReason: string | null;
 }
 
 function shortId(url: string): string {
   return url.slice(url.lastIndexOf('/') + 1);
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 async function findSourcesByIssn(
@@ -154,7 +139,7 @@ async function harvestSource(
   options: OpenAlexOptions,
   sourceId: string,
   openalexId: string,
-  run: Pick<HarvestRun, 'id' | 'cursor' | 'counts'>,
+  run: RunPosition,
 ): Promise<Record<string, number>> {
   let position: string | null = run.cursor ?? (options.hasApiKey ? '*' : 'page:1');
   let counts = { expected: 0, saved: 0, taggedAz: 0, ...run.counts };
@@ -194,75 +179,19 @@ async function harvestSource(
 export async function harvestOpenAlex(
   options: OpenAlexOptions,
   sources: Source[],
-): Promise<OpenAlexSummary> {
-  const { store, log } = options;
-  const summary: OpenAlexSummary = {
-    succeeded: [],
-    alreadyDone: [],
-    failed: [],
-    notReached: [],
-    stopReason: null,
-  };
-
-  const lastRuns = new Map<string, HarvestRun>();
-  for (const source of sources) {
-    const runs = await store.listHarvestRuns(source.id);
-    const last = runs.findLast((run) => run.api === 'openalex');
-    if (last) lastRuns.set(source.id, last);
-  }
-  const pending = sources.filter((source) => {
-    const done = options.resume && lastRuns.get(source.id)?.status === 'succeeded';
-    if (done) summary.alreadyDone.push(source.id);
-    return !done;
-  });
-
-  let resolved;
-  try {
-    resolved = await resolveSourceIds(options, pending);
-  } catch (error) {
-    summary.stopReason = errorMessage(error);
-    summary.notReached = pending.map((source) => source.id);
-    return summary;
-  }
-
-  for (const [index, source] of pending.entries()) {
-    const label = `[${index + 1}/${pending.length}] ${source.id}`;
-    const last = lastRuns.get(source.id);
-    // Runs that succeeded are filtered out above, so the last one is unfinished here.
-    const continued = options.resume && last !== undefined;
-    const run = {
-      id: continued ? last.id : await store.startHarvestRun(source.id, 'openalex'),
-      cursor: continued ? last.cursor : null,
-      counts: continued && last.cursor !== null ? last.counts : {},
-    };
-
-    try {
-      if (continued) await store.resumeHarvestRun(run.id);
+): Promise<HarvestSummary> {
+  let resolved: Awaited<ReturnType<typeof resolveSourceIds>>;
+  return harvestSources(options, 'openalex', sources, {
+    prepare: async (pending) => {
+      resolved = await resolveSourceIds(options, pending);
+    },
+    harvest: async (source, run) => {
       const openalexId = resolved.ids.get(source.id);
       if (openalexId === undefined) {
         throw new Error(resolved.problems.get(source.id) ?? 'No OpenAlex id');
       }
-      const counts = await harvestSource(options, source.id, openalexId, run);
-      await store.finishHarvestRun(run.id, { status: 'succeeded', counts });
-      summary.succeeded.push(source.id);
-      const how = run.cursor !== null ? ', resumed' : '';
-      log(`${label}: ${counts.saved} works, ${counts.taggedAz} tagged az${how}`);
-    } catch (error) {
-      const reason = errorMessage(error);
-      const saved = (await store.listHarvestRuns(source.id)).find(({ id }) => id === run.id);
-      await store.finishHarvestRun(run.id, {
-        status: 'failed',
-        counts: saved?.counts ?? {},
-        error: reason,
-      });
-      summary.failed.push({ id: source.id, reason });
-      log(`${label}: FAILED ${reason}`);
-      if (error instanceof HarvestStoppedError) {
-        summary.stopReason = reason;
-        summary.notReached = pending.slice(index + 1).map(({ id }) => id);
-        break;
-      }
-    }
-  }
-  return summary;
+      return harvestSource(options, source.id, openalexId, run);
+    },
+    describe: (counts) => `${counts.saved} works, ${counts.taggedAz} tagged az`,
+  });
 }

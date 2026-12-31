@@ -1,6 +1,7 @@
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from './migrate.ts';
@@ -54,6 +55,30 @@ describe('migrate', () => {
     migrate(db, directory);
     writeFileSync(join(directory, '0002_extra.sql'), 'CREATE TABLE extra (id TEXT);');
     expect(migrate(db, directory)).toEqual(['0002_extra.sql']);
+  });
+
+  it('compresses stored payloads without changing them', () => {
+    const migrations = join(import.meta.dirname, '../migrations');
+    for (const name of ['0002_openalex_harvest_method.sql', '0003_harvest_run_cursor.sql']) {
+      copyFileSync(join(migrations, name), join(directory, name));
+    }
+    migrate(db, directory);
+    const payload = JSON.stringify({ title: 'İŞIĞIN əksi — Мәммәдов', n: [1, null] });
+    db.exec(`INSERT INTO sources (id, type, name_original, harvest_method)
+             VALUES ('a', 'journal', 'A', 'openalex')`);
+    db.prepare(
+      "INSERT INTO harvest_records VALUES ('openalex:W1', 'openalex', 'W1', 'a', ?, 't')",
+    ).run(payload);
+    db.exec("INSERT INTO language_review (harvest_record_id) VALUES ('openalex:W1')");
+
+    copyFileSync(
+      join(migrations, '0004_compress_payloads.sql'),
+      join(directory, '0004_compress_payloads.sql'),
+    );
+    migrate(db, directory);
+    const stored = db.prepare('SELECT payload FROM harvest_records').pluck().get() as Buffer;
+    expect(gunzipSync(stored).toString('utf8')).toBe(payload);
+    expect(() => db.exec('DELETE FROM harvest_records')).toThrow('FOREIGN KEY');
   });
 
   it('fails when an applied file was changed', () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Database } from 'better-sqlite3';
 import { normalizeDoi } from '@azerbaycan-scholar/normalize';
 import { WorkIdConflictError } from './errors.ts';
@@ -23,11 +24,11 @@ import type {
 } from './types.ts';
 import { workId, workIdKey } from './work-id.ts';
 
-type Value = string | number | null;
+type Value = string | number | Buffer | null;
 type Row = Record<string, Value>;
 
-/** How a property is stored: as is, as JSON text, or as 0/1. */
-type Codec = 'plain' | 'json' | 'boolean';
+/** How a property is stored: as is, as JSON text, as gzip-compressed JSON, or as 0/1. */
+type Codec = 'plain' | 'json' | 'gzip-json' | 'boolean';
 type Columns<T> = { [K in keyof T]-?: [column: string, codec: Codec] };
 
 const SOURCE_COLUMNS: Columns<SourceInput> = {
@@ -100,7 +101,7 @@ const HARVEST_RECORD_COLUMNS: Columns<HarvestRecord> = {
   sourceApi: ['source_api', 'plain'],
   externalId: ['external_id', 'plain'],
   sourceId: ['source_id', 'plain'],
-  payload: ['payload', 'json'],
+  payload: ['payload', 'gzip-json'],
   fetchedAt: ['fetched_at', 'plain'],
 };
 
@@ -132,6 +133,7 @@ function toRow<T>(columns: Columns<T>, value: T): Row {
   for (const [key, column, codec] of entries(columns)) {
     const field = value[key];
     if (codec === 'json') row[column] = JSON.stringify(field);
+    else if (codec === 'gzip-json') row[column] = gzipSync(JSON.stringify(field));
     else if (codec === 'boolean') row[column] = field ? 1 : 0;
     else row[column] = field as Value;
   }
@@ -143,7 +145,9 @@ function fromRow<T>(columns: Columns<T>, row: Row): T {
   for (const [key, column, codec] of entries(columns)) {
     const field = row[column];
     if (codec === 'json') value[key] = JSON.parse(field as string);
-    else if (codec === 'boolean') value[key] = field === 1;
+    else if (codec === 'gzip-json') {
+      value[key] = JSON.parse(gunzipSync(field as Buffer).toString('utf8'));
+    } else if (codec === 'boolean') value[key] = field === 1;
     else value[key] = field;
   }
   return value as T;

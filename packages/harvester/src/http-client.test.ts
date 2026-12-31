@@ -12,6 +12,7 @@ function setup(...responses: (Response | Error)[]) {
   const client = createHttpClient({
     userAgent: 'TestBot/1.0',
     headers: { Authorization: 'Bearer key' },
+    secrets: ['key-123'],
     minIntervalMs: 200,
     now: () => time,
     sleep: async (ms) => {
@@ -83,6 +84,12 @@ describe('createHttpClient', () => {
   it('does not retry client errors and stops on a refused key', async () => {
     await expect(setup(status(400)).client.getJson(URL_)).rejects.toThrow(HttpError);
     await expect(setup(status(401)).client.getJson(URL_)).rejects.toThrow(HarvestStoppedError);
+  });
+
+  it('hides secrets that a server repeats in its answer', async () => {
+    const { client } = setup(status(401, {}, { message: 'Unknown key key-123' }));
+    const error = await client.getJson(URL_).catch((reason: unknown) => reason);
+    expect(String(error)).toContain('Unknown key ***');
   });
 
   it('gives up after six attempts', async () => {
