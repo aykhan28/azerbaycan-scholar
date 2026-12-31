@@ -3,7 +3,10 @@ import { fixMixedScript } from './letters.ts';
 export type Language = 'az' | 'tr' | 'ru' | 'en';
 
 export interface LanguageGuess {
-  /** Null when the text is empty or in none of the four languages. */
+  /**
+   * Null when the text is in none of the four languages. With a high confidence that is certain
+   * (Kazakh, for example); with a low one there was too little to go by.
+   */
   language: Language | null;
   /** 0 to 1. Not a probability; compare it with `CONFIDENT`. */
   confidence: number;
@@ -57,6 +60,21 @@ const SHARED_CYRILLIC = /[әөүһғ]/u;
 /** Kazakh, Uzbek, Tatar, Bashkir, Tajik, Kyrgyz and Ukrainian letters. */
 const OTHER_CYRILLIC = /[қңұіўҳҗҙҫҡӣӯїєґ]/u;
 
+/** Uzbek has q and x like Azerbaijani, but writes oʻ and gʻ and never ə. */
+const UZBEK_LETTER = /[og][‘’ʻʼ'`´]\p{L}/u;
+const UZBEK_WORDS = words(
+  'va bilan uchun ushbu mazkur maqolada haqida orqali hamda asosida qilish tahlili ahamiyati ' +
+    'masalalari oshirish rivojlantirish yoki hisoblanadi zamonaviy',
+);
+
+/** Karakalpak and Romanian letters. */
+const OTHER_LATIN = /[ǵńțșăţ]/u;
+
+/** Confidence that a text is in a language other than the four. */
+const OTHER_LANGUAGE = 0.9;
+/** Longer Azerbaijani texts practically always contain ə. */
+const SCHWA_EXPECTED_LETTERS = 60;
+
 type Scores = Record<Language, number>;
 
 function lowerCase(text: string): string {
@@ -87,19 +105,29 @@ function decide(scores: Scores, reasons: string[]): LanguageGuess {
   };
 }
 
+function otherLanguage(reason: string): LanguageGuess {
+  return { language: null, confidence: OTHER_LANGUAGE, reasons: [reason] };
+}
+
 function isOtherCyrillic(text: string): boolean {
-  const other = countMatches(text.toLowerCase(), OTHER_CYRILLIC);
+  const letters = countMatches(text, /\p{Script=Cyrillic}/u);
+  const other = countMatches(text, OTHER_CYRILLIC);
+  // Kyrgyz and Mongolian have ө and ү, but unlike Azerbaijani no ә.
+  const withoutSchwa = text.includes('ә') ? 0 : countMatches(text, /[өү]/u);
   // A few such letters may come from a quoted name.
-  return other > 0 && other * 200 > countMatches(text, /\p{L}/u);
+  return Math.max(other, withoutSchwa) * 200 > letters;
+}
+
+function isUzbek(text: string, tokens: string[]): boolean {
+  if (text.includes('ə')) return false;
+  const uzbek =
+    countMatches(text, UZBEK_LETTER) + tokens.filter((token) => UZBEK_WORDS.has(token)).length;
+  return uzbek >= 2 || (uzbek === 1 && tokens.length < 12 && !/[çğöşü]/.test(text));
 }
 
 function detectCyrillic(text: string, tokens: string[]): LanguageGuess {
   if (isOtherCyrillic(text)) {
-    return {
-      language: null,
-      confidence: 0,
-      reasons: ['Cyrillic letters used in neither Azerbaijani nor Russian'],
-    };
+    return otherLanguage('Cyrillic letters used in neither Azerbaijani nor Russian');
   }
   const count = (test: (token: string) => boolean) => tokens.filter(test).length;
   const azOnly = count((token) => AZ_CYRILLIC.test(token));
@@ -120,7 +148,11 @@ function detectCyrillic(text: string, tokens: string[]): LanguageGuess {
   );
 }
 
-function detectLatin(tokens: string[]): LanguageGuess {
+function detectLatin(text: string, tokens: string[]): LanguageGuess {
+  if (isUzbek(text, tokens)) return otherLanguage('Uzbek words or letters, no ə');
+  if (!text.includes('ə') && countMatches(text, OTHER_LATIN) >= 3) {
+    return otherLanguage('Karakalpak or Romanian letters, no ə');
+  }
   const count = (test: (token: string) => boolean) => tokens.filter(test).length;
   const schwa = count((token) => token.includes('ə'));
   const q = count((token) => AZ_Q.test(token));
@@ -135,10 +167,14 @@ function detectLatin(tokens: string[]): LanguageGuess {
   // x is an Azerbaijani letter too, but English words have it as well.
   const x = enWords === 0 ? count((token) => token.includes('x')) : 0;
 
-  return decide(
+  // Without ə, q and x a text with several ç ğ ö ş ü is Turkish.
+  const turkish = schwa === 0 && q === 0 && x === 0 && turkicLetters >= 4;
+
+  const guess = decide(
     {
-      az: schwa * 2 + q * 1.5 + loanwords + azWords + x * 0.5 + turkicLetters * 0.2,
-      tr: trWords * 1.5 + trEndings * 1.5 + (schwa === 0 ? turkicLetters * 0.2 : 0),
+      az: schwa * 2 + q * 1.5 + loanwords + azWords + x * 0.5 + (turkish ? 0 : turkicLetters * 0.2),
+      tr:
+        trWords * 1.5 + trEndings * 1.5 + (schwa === 0 ? turkicLetters * (turkish ? 0.4 : 0.2) : 0),
       en: enWords * 1.5 + enEndings * 0.5,
       ru: 0,
     },
@@ -147,6 +183,18 @@ function detectLatin(tokens: string[]): LanguageGuess {
       `frequent words: az ${azWords}, tr ${trWords}, en ${enWords}; endings: tr ${trEndings}, en ${enEndings}`,
     ],
   );
+  if (
+    guess.language === 'az' &&
+    schwa === 0 &&
+    countMatches(text, /\p{L}/u) >= SCHWA_EXPECTED_LETTERS
+  ) {
+    return {
+      ...guess,
+      confidence: Math.min(guess.confidence, 0.5),
+      reasons: [...guess.reasons, 'no ə in a text this long'],
+    };
+  }
+  return guess;
 }
 
 /** Detects the language of one text, without knowing whether it is a title or an abstract. */
@@ -165,7 +213,10 @@ export function detectTextLanguage(text: string): LanguageGuess {
       tokens.filter((token) => /\p{Script=Cyrillic}/u.test(token)),
     );
   }
-  return detectLatin(tokens.filter((token) => /\p{Script=Latin}/u.test(token)));
+  return detectLatin(
+    lower,
+    tokens.filter((token) => /\p{Script=Latin}/u.test(token)),
+  );
 }
 
 /**
@@ -179,6 +230,27 @@ export function detectTextLanguage(text: string): LanguageGuess {
 export function detectLanguage(work: {
   title: string | null;
   abstract: string | null;
+  /** Titles in other languages, such as Crossref's `original-title`. */
+  otherTitles?: string[];
+}): LanguageGuess {
+  const guess = detectFromMetadata(work);
+  if (guess.language === 'az' || guess.confidence < CONFIDENT) return guess;
+  const azerbaijani = (work.otherTitles ?? []).some((other) => {
+    const { language, confidence } = detectTextLanguage(other);
+    return language === 'az' && confidence >= CONFIDENT;
+  });
+  if (!azerbaijani) return guess;
+  // Journals translate titles in both directions, so this does not show the language of the work.
+  return {
+    ...guess,
+    confidence: 0.5,
+    reasons: [...guess.reasons, 'another title is Azerbaijani'],
+  };
+}
+
+function detectFromMetadata(work: {
+  title: string | null;
+  abstract: string | null;
 }): LanguageGuess {
   const title = detectTextLanguage(work.title ?? '');
   const abstract = detectTextLanguage(work.abstract ?? '');
@@ -186,16 +258,22 @@ export function detectLanguage(work: {
     ...title.reasons.map((reason) => `title: ${reason}`),
     ...abstract.reasons.map((reason) => `abstract: ${reason}`),
   ];
-  // Kazakh or Uzbek, for example: do not let a short title decide against the abstract.
-  if (isOtherCyrillic(work.title ?? '') || isOtherCyrillic(work.abstract ?? '')) {
-    return { language: null, confidence: 0, reasons };
-  }
   const result = (language: Language | null, confidence: number, reason: string) => ({
     language,
     confidence: Math.round(confidence * 100) / 100,
     reasons: [...reasons, reason],
   });
 
+  const isOther = (guess: LanguageGuess) =>
+    guess.language === null && guess.confidence >= CONFIDENT;
+  if (isOther(title) || isOther(abstract)) {
+    // Another title may be a translation, or too short for the letters that set a language apart.
+    // Only an Azerbaijani one needs a person.
+    const azerbaijani = [work.title, work.abstract].some(
+      (text) => detectTextLanguage(text ?? '').language === 'az' && /[əә]/iu.test(text ?? ''),
+    );
+    return result(null, azerbaijani ? 0 : OTHER_LANGUAGE, 'another language');
+  }
   if (abstract.language === null) return result(title.language, title.confidence, 'title only');
   if (title.language === null) {
     return result(abstract.language, abstract.confidence * 0.9, 'abstract only');

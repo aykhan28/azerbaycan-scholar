@@ -71,7 +71,30 @@ describe('detectLanguage', () => {
     });
   });
 
-  it('does not take Kazakh for Azerbaijani', () => {
-    expect(detectTextLanguage('Қазақ әдебиетінің тарихы және өнері').language).toBeNull();
+  // Based on harvested titles. All were taken for Azerbaijani or left to a person before.
+  it.each([
+    ['Uzbek', 'MAKTABGACHA TARBIYA YOSHIDAGI BOLALARNI SAVODGA TAYYORLASH VA RIVOJLANTIRISH'],
+    ['Uzbek', 'BIZNES BOSHQARUVIDA LIDERLIK QOBILIYATI VA SAMARALI QAROR QABUL QILISH'],
+    ['Karakalpak', 'KÚNXOJA SHIǴARMALARINIŃ KÓRKEMLIK ÓZGESHELIGI HÁM ÁDEBIYATÍŃ ORNÍ'],
+    ['Kyrgyz', 'САНАРИПТИК БИЛИМ БЕРҮҮДӨ ОКУТУУ МЕТОДДОРУ ЖАНА АЛАРДЫН НАТЫЙЖАЛУУЛУГУ'],
+    ['Ukrainian', 'АКТУАЛЬНІ ПИТАННЯ ПРАВОВОЇ ОХОРОНИ РОСЛИННОГО СВІТУ'],
+    ['Kazakh', 'Қазақ әдебиетінің тарихы және өнері'],
+  ])('is sure that a %s title is in another language', (_language, title) => {
+    const guess = detectLanguage({ title, abstract: null });
+    expect(guess.language).toBeNull();
+    expect(guess.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+  });
+
+  it('leaves a foreign title with an Azerbaijani abstract to a person', () => {
+    const guess = detectLanguage({
+      title: 'АКТУАЛЬНІ ПИТАННЯ ПРАВОВОЇ ОХОРОНИ',
+      abstract: 'Məqalədə hüquqi mühafizə məsələləri araşdırılır.',
+    });
+    expect(guess.confidence).toBeLessThan(CONFIDENT);
+  });
+
+  it('is not sure about a long text without ə', () => {
+    const text = 'Qafqaz albaniyasinin tarixi cografiyasinin tarixsunasligi haqqinda qisa qeydler';
+    expect(detectTextLanguage(text).confidence).toBeLessThan(CONFIDENT);
   });
 });
