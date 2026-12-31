@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore } from '@azerbaycan-scholar/store';
+import { runCommand } from './run-command.ts';
 import { parseSourcesCsv } from './sources-csv.ts';
 import { syncSources } from './sync-sources.ts';
 
@@ -23,7 +24,8 @@ async function sourcesSync(): Promise<void> {
   }
 }
 
-const commands: Record<string, () => Promise<void>> = {
+const commands: Record<string, (args: string[]) => Promise<void>> = {
+  run: runCommand,
   'sources:sync': sourcesSync,
 };
 
@@ -31,7 +33,7 @@ const name = process.argv[2] ?? '';
 const command = Object.hasOwn(commands, name) ? commands[name] : undefined;
 if (command) {
   try {
-    await command();
+    await command(process.argv.slice(3));
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
     process.exitCode = 1;

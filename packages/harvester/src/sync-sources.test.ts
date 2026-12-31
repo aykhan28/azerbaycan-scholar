@@ -1,5 +1,5 @@
 import type { SourceInput, Store } from '@azerbaycan-scholar/store';
-import { openMemoryStore } from '@azerbaycan-scholar/store/testing';
+import { openTestStore } from '@azerbaycan-scholar/store/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { syncSources } from './sync-sources.ts';
 
@@ -27,7 +27,7 @@ const other: SourceInput = { ...source, id: 'other', issns: ['3006-1342'] };
 let store: Store;
 
 beforeEach(() => {
-  store = openMemoryStore();
+  store = openTestStore();
 });
 
 afterEach(() => store.close());

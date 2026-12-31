@@ -128,6 +128,8 @@ export interface HarvestRun {
   status: 'running' | 'succeeded' | 'failed';
   counts: Record<string, number>;
   error: string | null;
+  /** The next page to fetch; null before the first page is saved and after success. */
+  cursor: string | null;
 }
 
 export type HarvestRunResult =
@@ -149,6 +151,9 @@ export interface Store {
   /** Keeps a stored OpenAlex id when the input has none. */
   upsertSource(source: SourceInput): Promise<void>;
 
+  /** Stores the id found for a source, so that later runs do not look it up again. */
+  setOpenalexSourceId(id: string, openalexSourceId: string): Promise<void>;
+
   getWork(id: string, options?: VisibilityOptions): Promise<Work | null>;
   /** Newest year first, then by id. */
   listWorks(options?: ListWorksOptions): Promise<Work[]>;
@@ -163,8 +168,21 @@ export interface Store {
   /** Ordered by id. */
   listHarvestRecords(options: ListHarvestRecordsOptions): Promise<HarvestRecord[]>;
 
+  countHarvestRecords(filter: { sourceId: string; sourceApi: SourceApi }): Promise<number>;
+
   /** Returns the id of the new run. */
   startHarvestRun(sourceId: string, api: SourceApi): Promise<string>;
+  /**
+   * Saves one page of a run together with the cursor of the next page and the counts so far,
+   * completely or not at all. A killed process therefore continues exactly after this page.
+   */
+  saveHarvestPage(
+    runId: string,
+    records: HarvestRecordInput[],
+    progress: { cursor: string | null; counts: Record<string, number> },
+  ): Promise<void>;
+  /** Marks an unfinished run as running again. Its cursor and counts are kept. */
+  resumeHarvestRun(id: string): Promise<void>;
   /** A successful run also updates `lastHarvestedAt` of its source. */
   finishHarvestRun(id: string, result: HarvestRunResult): Promise<void>;
   /** Oldest first. */

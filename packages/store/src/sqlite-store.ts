@@ -113,6 +113,7 @@ const HARVEST_RUN_COLUMNS: Columns<HarvestRun> = {
   status: ['status', 'plain'],
   counts: ['counts', 'json'],
   error: ['error', 'plain'],
+  cursor: ['cursor', 'plain'],
 };
 
 const LANGUAGE_REVIEW_COLUMNS: Columns<LanguageReview> = {
@@ -200,6 +201,9 @@ export function createSqliteStore(db: Database): Store {
          ${assignments(sourceColumns.filter((c) => c !== 'id' && c !== 'openalex_source_id'))},
          openalex_source_id = COALESCE(excluded.openalex_source_id, sources.openalex_source_id)`,
     ),
+    setOpenalexSourceId: db.prepare<[Row]>(
+      'UPDATE sources SET openalex_source_id = @openalex_source_id WHERE id = @id',
+    ),
     getWork: db.prepare<[string], Row>('SELECT * FROM works WHERE id = ?'),
     upsertWork: db.prepare<[Row]>(
       `${insertSql('works', ['id', ...workInputColumns, 'created_at', 'updated_at'])}
@@ -228,8 +232,21 @@ export function createSqliteStore(db: Database): Store {
     getHarvestRun: db.prepare<[string], Row>('SELECT * FROM harvest_runs WHERE id = ?'),
     finishHarvestRun: db.prepare<[Row]>(
       `UPDATE harvest_runs
-       SET finished_at = @finished_at, status = @status, counts = @counts, error = @error
+       SET finished_at = @finished_at, status = @status, counts = @counts, error = @error,
+         cursor = CASE WHEN @status = 'succeeded' THEN NULL ELSE cursor END
        WHERE id = @id`,
+    ),
+    countHarvestRecords: db.prepare<[Row], { count: number }>(
+      `SELECT COUNT(*) AS count FROM harvest_records
+       WHERE source_id = @source_id AND source_api = @source_api`,
+    ),
+    saveHarvestProgress: db.prepare<[Row]>(
+      `UPDATE harvest_runs SET cursor = @cursor, counts = @counts
+       WHERE id = @id AND status = 'running'`,
+    ),
+    resumeHarvestRun: db.prepare<[Row]>(
+      `UPDATE harvest_runs SET status = 'running', finished_at = NULL, error = NULL
+       WHERE id = @id AND status <> 'succeeded'`,
     ),
     markHarvested: db.prepare<[Row]>(
       'UPDATE sources SET last_harvested_at = @finished_at WHERE id = @source_id',
@@ -296,6 +313,22 @@ export function createSqliteStore(db: Database): Store {
     }
   });
 
+  const saveHarvestPage = db.transaction(
+    (
+      id: string,
+      records: HarvestRecordInput[],
+      progress: { cursor: string | null; counts: Record<string, number> },
+    ) => {
+      saveHarvestRecords(records);
+      const { changes } = statements.saveHarvestProgress.run({
+        id,
+        cursor: progress.cursor,
+        counts: JSON.stringify(progress.counts),
+      });
+      if (changes === 0) throw new Error(`No running harvest run: ${id}`);
+    },
+  );
+
   const finishHarvestRun = db.transaction((id: string, result: HarvestRunResult) => {
     const run = statements.getHarvestRun.get(id);
     if (!run) throw new Error(`Unknown harvest run: ${id}`);
@@ -327,6 +360,10 @@ export function createSqliteStore(db: Database): Store {
 
     async upsertSource(source: SourceInput) {
       statements.upsertSource.run(toRow(SOURCE_COLUMNS, source));
+    },
+
+    async setOpenalexSourceId(id: string, openalexSourceId: string) {
+      statements.setOpenalexSourceId.run({ id, openalex_source_id: openalexSourceId });
     },
 
     async getWork(id: string, options: VisibilityOptions = {}) {
@@ -393,6 +430,14 @@ export function createSqliteStore(db: Database): Store {
         .map((row) => fromRow(HARVEST_RECORD_COLUMNS, row));
     },
 
+    async countHarvestRecords({ sourceId, sourceApi }: { sourceId: string; sourceApi: SourceApi }) {
+      const row = statements.countHarvestRecords.get({
+        source_id: sourceId,
+        source_api: sourceApi,
+      });
+      return row?.count ?? 0;
+    },
+
     async startHarvestRun(sourceId: string, api: SourceApi) {
       const id = randomUUID();
       statements.startHarvestRun.run({
@@ -403,6 +448,19 @@ export function createSqliteStore(db: Database): Store {
         status: 'running',
       });
       return id;
+    },
+
+    async saveHarvestPage(
+      runId: string,
+      records: HarvestRecordInput[],
+      progress: { cursor: string | null; counts: Record<string, number> },
+    ) {
+      saveHarvestPage(runId, records, progress);
+    },
+
+    async resumeHarvestRun(id: string) {
+      const { changes } = statements.resumeHarvestRun.run({ id });
+      if (changes === 0) throw new Error(`No unfinished harvest run: ${id}`);
     },
 
     async finishHarvestRun(id: string, result: HarvestRunResult) {

@@ -52,6 +52,19 @@ pnpm harvest sources:sync   # load data/sources.csv into the data store
 pnpm sources:build          # rebuild the CSV from the inventory, keeping existing ids
 ```
 
+Raw metadata comes from the [OpenAlex](https://openalex.org) API and is stored in
+`data/build/scholar.sqlite`, which is not in git:
+
+```bash
+pnpm store:migrate
+pnpm harvest run --api openalex --source <id>   # one journal
+pnpm harvest run --api openalex --all --resume  # every journal, continuing an earlier run
+```
+
+Copy `.env.example` to `.env` to set a contact address and a free OpenAlex API key. Without
+a key the harvester works, but with a tenth of the daily budget and at most 10,000 works per
+journal. After each run, `data/build/openalex-report.csv` lists the counts and errors.
+
 Manual corrections go into `data/sources.overrides.csv` (`id,field,value`);
 `sources:build` applies them last.
 
@@ -69,7 +82,7 @@ pnpm test
 | -------------------- | ---------------------------------------------- |
 | `apps/web`           | Next.js site, exported as static files         |
 | `packages/store`     | SQLite data store: schema and queries          |
-| `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)  |
+| `packages/harvester` | Harvester CLI (OpenAlex; Crossref is planned)  |
 | `packages/normalize` | Name keys, transliteration, language detection |
 | `data/sources.csv`   | Journals to index, with stable ids             |
 | `data/inventory`     | Original journal inventory                     |

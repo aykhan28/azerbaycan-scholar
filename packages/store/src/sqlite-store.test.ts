@@ -253,6 +253,42 @@ describe('harvest data', () => {
     ).rejects.toThrow('Unknown harvest run');
   });
 
+  it('saves a page with its cursor, and resumes only unfinished runs', async () => {
+    const record = { sourceApi: 'openalex', sourceId: 'elmi-eser', payload: {} } as const;
+    const run = await store.startHarvestRun('elmi-eser', 'openalex');
+    await store.saveHarvestPage(run, [{ ...record, externalId: 'W1' }], {
+      cursor: 'next',
+      counts: { saved: 1 },
+    });
+    await expect(
+      store.saveHarvestPage(
+        run,
+        [
+          { ...record, externalId: 'W2' },
+          { ...record, externalId: 'W3', sourceId: 'unknown' },
+        ],
+        { cursor: 'later', counts: { saved: 3 } },
+      ),
+    ).rejects.toThrow('FOREIGN KEY');
+    const filter = { sourceId: 'elmi-eser', sourceApi: 'openalex' } as const;
+    expect(await store.countHarvestRecords(filter)).toBe(1);
+
+    await store.finishHarvestRun(run, { status: 'failed', counts: { saved: 1 }, error: 'x' });
+    expect(await store.listHarvestRuns('elmi-eser')).toMatchObject([
+      { status: 'failed', cursor: 'next', counts: { saved: 1 } },
+    ]);
+    await store.resumeHarvestRun(run);
+    expect(await store.listHarvestRuns('elmi-eser')).toMatchObject([
+      { status: 'running', cursor: 'next', error: null, finishedAt: null },
+    ]);
+    await store.finishHarvestRun(run, { status: 'succeeded', counts: { saved: 1 } });
+    expect(await store.listHarvestRuns('elmi-eser')).toMatchObject([{ cursor: null }]);
+    await expect(store.resumeHarvestRun(run)).rejects.toThrow('No unfinished harvest run');
+    await expect(store.saveHarvestPage(run, [], { cursor: null, counts: {} })).rejects.toThrow(
+      'No running harvest run',
+    );
+  });
+
   it('keeps language reviews and their decisions', async () => {
     await store.saveHarvestRecords([
       { sourceApi: 'openalex', externalId: 'W1', sourceId: 'elmi-eser', payload: {} },
