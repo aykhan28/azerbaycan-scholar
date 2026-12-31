@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { groupWorks, pickSpread } from './landing-groups.ts';
 import { createLandingFetcher, isFileUrl } from './landing-page.ts';
-import { extractSignals, languageCode, readSignals } from './landing-signals.ts';
+import { toLandingRecord } from './landing-records.ts';
+import { extractSignals, languageCode, readSignals, statedLanguage } from './landing-signals.ts';
+import { parseLandingSites } from './landing-sites.ts';
 import { parseLanguageDecisions } from './language-decisions.ts';
+import { resolveLanguage } from './resolve-language.ts';
 import { parseRobots } from './robots.ts';
 import type { WorkMetadata } from './work-metadata.ts';
 
@@ -218,5 +221,57 @@ describe('parseLanguageDecisions', () => {
     expect(() => parseLanguageDecisions(`${header}10.1234/a,maybe,2026-12-31`)).toThrow();
     const twice = `${header}10.1234/a,az,2026-12-31\n10.1234/A,az,2026-12-31`;
     expect(() => parseLanguageDecisions(twice)).toThrow('given twice');
+  });
+});
+
+describe('landing language', () => {
+  const page = (url: string, ...languages: string[]) =>
+    toLandingRecord(url, {
+      status: 'page',
+      url,
+      html: languages.map((l) => `<meta name="citation_language" content="${l}">`).join(''),
+    });
+  const sites = parseLandingSites(
+    'site,decision,reason,date\ngood.example,trusted,changes,2026-12-31\nbad.example,untrusted,constant,2026-12-31\n',
+  );
+  const unsure = { language: 'en' as const, confidence: 0.5, reasons: [] };
+  const good = 'https://www.good.example/1';
+
+  it('is null when the page contradicts itself or says nothing', () => {
+    expect(statedLanguage(extractSignals('<html lang="az"></html>'))).toBeNull();
+    const both = page(good, 'az', 'en').signals;
+    expect(both && statedLanguage(both)).toBeNull();
+  });
+
+  it.each([
+    ['az on a trusted site', page(good, 'az'), 'az', 'landing'],
+    ['another language on a trusted site', page(good, 'ru'), 'not_az', 'landing'],
+    ['a contradiction', page(good, 'az', 'ru'), 'review', 'detector'],
+    ['an untrusted site', page('https://bad.example/1', 'az'), 'review', 'detector'],
+    ['an unknown site', page('https://new.example/1', 'az'), 'review', 'detector'],
+    ['no page', undefined, 'review', 'detector'],
+  ])('settles an unclear work by %s', (_name, landing, verdict, source) => {
+    expect(resolveLanguage({ decision: undefined, guess: unsure, landing, sites })).toEqual({
+      verdict,
+      source,
+    });
+  });
+
+  it('puts the maintainer first and a confident detector second', () => {
+    const landing = page(good, 'ru');
+    const sure = { language: 'az' as const, confidence: 0.95, reasons: [] };
+    expect(resolveLanguage({ decision: 'az', guess: unsure, landing, sites })).toEqual({
+      verdict: 'az',
+      source: 'manual',
+    });
+    expect(resolveLanguage({ decision: undefined, guess: sure, landing, sites })).toEqual({
+      verdict: 'az',
+      source: 'detector',
+    });
+  });
+
+  it('rejects a site given twice', () => {
+    const row = 'a.example,trusted,x,2026-12-31\n';
+    expect(() => parseLandingSites(`site,decision,reason,date\n${row}${row}`)).toThrow('twice');
   });
 });

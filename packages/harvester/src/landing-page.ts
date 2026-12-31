@@ -20,6 +20,9 @@ export interface LandingFetcher {
   readonly requestCount: number;
 }
 
+/** Start of the reason of a work that was not requested, because its host was left before. */
+export const HOST_LEFT = 'Host left earlier';
+
 const TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 6;
 const MAX_BYTES = 2_000_000;
@@ -132,7 +135,7 @@ export function createLandingFetcher(options: LandingFetcherOptions): LandingFet
       }
       if (isFileUrl(at)) return { status: 'pdf', url: at, reason: 'The address is a file' };
       const earlier = closed.get(url.host);
-      if (earlier) return { status: 'blocked', url: at, reason: `Host left earlier: ${earlier}` };
+      if (earlier) return { status: 'blocked', url: at, reason: `${HOST_LEFT}: ${earlier}` };
       const policy = await robotsFor(url);
       if (!policy.allows(url)) {
         return { status: 'robots', url: at, reason: 'Not allowed, or robots.txt not readable' };

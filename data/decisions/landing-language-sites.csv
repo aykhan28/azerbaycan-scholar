@@ -1,0 +1,16 @@
+site,decision,reason,date
+azmedjournal.com,trusted,"the value changes from article to article (az, en, ru) and agrees with the maintainer on the one known work",2026-12-31
+archive.journal-grail.science,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+dergipark.anas.az,untrusted,constant: en on all 4 pages opened,2026-12-31
+dergipark.org.tr,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+egswjournal.az,untrusted,citation_language=ru on an article the maintainer confirmed to be in Azerbaijani (10.67304/2707-9317/2026-1/106),2026-12-31
+gsrh.net,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+journal.ama.com.az,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+journal.geonatres.az,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+journals.arti.edu.az,untrusted,"constant: citation_language=az on all 13 pages opened, also on articles about English and Russian and by authors from Turkey",2026-12-31
+journals.gen.tr,untrusted,the one page opened states two languages (tr and en),2026-12-31
+maarif.az,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+mnj.az,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+mutercim.az,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+qafqazjurnali.org,untrusted,"not verified: only 1 page opened, no change of value seen and fewer than 3 known works to compare",2026-12-31
+theesri.com,untrusted,"not verified: only 2 pages opened, no change of value seen and fewer than 3 known works to compare",2026-12-31

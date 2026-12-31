@@ -123,6 +123,14 @@ describe('migrate', () => {
     expect(db.prepare('SELECT * FROM sources').get()).toEqual(source);
     expect(db.prepare('SELECT COUNT(*) FROM work_authors').pluck().get()).toBe(1);
 
+    const work = db.prepare('SELECT * FROM works').get();
+    const landing = '0006_landing_language_source.sql';
+    copyFileSync(join(INIT, '..', landing), join(directory, landing));
+    expect(migrate(db, directory)).toEqual([landing]);
+    expect(db.prepare('SELECT * FROM works').get()).toEqual(work);
+    expect(db.prepare('SELECT COUNT(*) FROM work_authors').pluck().get()).toBe(1);
+    db.exec("UPDATE works SET language_source = 'landing'");
+
     db.exec("UPDATE sources SET harvest_method = 'openalex'");
     expect(() => db.exec("UPDATE sources SET harvest_method = 'rss'")).toThrow('CHECK');
     expect(() => db.exec("UPDATE works SET source_id = 'b'")).toThrow('FOREIGN KEY');

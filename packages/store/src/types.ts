@@ -51,7 +51,7 @@ export interface Work extends WorkIdentity {
   abstractSource: SourceApi | null;
   language: 'az';
   languageConfidence: number | null;
-  languageSource: 'detector' | 'openalex' | 'crossref' | 'manual';
+  languageSource: 'detector' | 'openalex' | 'crossref' | 'manual' | 'landing';
   /** Dates are ISO `YYYY-MM-DD`; partly known dates stay null. */
   dateReceived: string | null;
   dateAccepted: string | null;

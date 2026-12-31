@@ -110,6 +110,14 @@ export function extractSignals(html: string): LandingSignals {
   };
 }
 
+/** The one language a page states for its article, or null: nothing stated, or a contradiction. */
+export function statedLanguage(signals: LandingSignals): string | null {
+  const found = readSignals(signals);
+  const languages = new Set(ARTICLE_SIGNALS.flatMap((kind) => found[kind] ?? []));
+  const [language] = languages;
+  return languages.size === 1 && language ? language : null;
+}
+
 /** The language each kind of signal names. A kind with contradicting values gives several. */
 export function readSignals(signals: LandingSignals): Partial<Record<SignalKind, string[]>> {
   const metaValues = (pattern: RegExp) =>

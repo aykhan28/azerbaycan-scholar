@@ -3,15 +3,22 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openStore, type Store } from '@azerbaycan-scholar/store';
 import { stringify } from 'csv-stringify/sync';
-import { GROUPS, groupWorks, pickSpread } from './landing-groups.ts';
-import { createLandingFetcher, isFileUrl, type LandingOutcome } from './landing-page.ts';
+import { GROUPS, groupWorks, pickSpread, REVIEW_GROUPS } from './landing-groups.ts';
 import {
-  ARTICLE_SIGNALS,
-  extractSignals,
-  readSignals,
-  SIGNAL_KINDS,
-  type LandingSignals,
-} from './landing-signals.ts';
+  createLandingFetcher,
+  HOST_LEFT,
+  isFileUrl,
+  type LandingFetcher,
+  type LandingOutcome,
+} from './landing-page.ts';
+import {
+  readLandingRecords,
+  siteOf,
+  toLandingRecord,
+  type LandingRecord,
+} from './landing-records.ts';
+import { ARTICLE_SIGNALS, readSignals, SIGNAL_KINDS, statedLanguage } from './landing-signals.ts';
+import { parseLandingSites } from './landing-sites.ts';
 import { parseLanguageDecisions, type LanguageDecision } from './language-decisions.ts';
 import { readWorkMetadata, type WorkMetadata } from './work-metadata.ts';
 
@@ -20,17 +27,9 @@ const REPOSITORY_URL = 'https://github.com/aykhan28/azerbaycan-scholar';
 const HOST_INTERVAL_MS = 4000;
 /** Hosts visited at the same time. */
 const WORKERS = 6;
-/** This is a pilot; a full run needs its own decision. */
 const MAX_SAMPLE = 100;
-
-/** The payload of a "landing" harvest record. The page itself is not kept: it may be full text. */
-interface LandingRecord {
-  requestedUrl: string;
-  finalUrl: string;
-  status: LandingOutcome['status'];
-  reason: string | null;
-  signals: LandingSignals | null;
-}
+const DECISIONS_CSV = join('data', 'decisions', 'language-review.csv');
+const SITES_CSV = join('data', 'decisions', 'landing-language-sites.csv');
 
 interface SampleItem {
   work: WorkMetadata;
@@ -38,57 +37,138 @@ interface SampleItem {
   decision: LanguageDecision | null;
 }
 
-function toRecord(requestedUrl: string, outcome: LandingOutcome): LandingRecord {
-  const page = outcome.status === 'page';
-  return {
-    requestedUrl,
-    finalUrl: outcome.url,
-    status: outcome.status,
-    reason: page ? null : outcome.reason,
-    signals: page ? extractSignals(outcome.html) : null,
-  };
-}
-
-async function readStored(store: Store): Promise<Map<string, LandingRecord>> {
-  const stored = new Map<string, LandingRecord>();
-  let afterId: string | undefined;
-  for (;;) {
-    const records = await store.listHarvestRecords({ sourceApi: 'landing', afterId, limit: 1000 });
-    for (const record of records) stored.set(record.externalId, record.payload as LandingRecord);
-    if (records.length < 1000) return stored;
-    afterId = records.at(-1)?.id;
-  }
-}
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
-/** `pnpm harvest landing-lang --sample <n>`: what landing pages say about language, for a sample. */
-export async function landingLanguageCommand(args: string[]): Promise<void> {
-  const { values } = parseArgs({ args, options: { sample: { type: 'string' } } });
-  const size = Number(values.sample);
-  if (!Number.isInteger(size) || size < 1 || size > MAX_SAMPLE) {
-    throw new Error(`Usage: pnpm harvest landing-lang --sample <1-${MAX_SAMPLE}>`);
-  }
+function createFetcher(): LandingFetcher {
   if (existsSync('.env')) process.loadEnvFile('.env');
   const contact = process.env.HARVESTER_CONTACT_EMAIL?.trim();
   if (!contact) console.warn('Warning: HARVESTER_CONTACT_EMAIL is not set.');
-  const fetcher = createLandingFetcher({
+  return createLandingFetcher({
     bot: BOT,
     userAgent: `${BOT}/0.1 (+${REPOSITORY_URL}${contact ? `; mailto:${contact}` : ''})`,
     hostIntervalMs: HOST_INTERVAL_MS,
   });
+}
 
+/** Opens the page of each work once and saves what it says. */
+async function openAll(
+  store: Store,
+  works: WorkMetadata[],
+  stored: Map<string, LandingRecord>,
+): Promise<void> {
+  const fetcher = createFetcher();
+  const startedAt = Date.now();
+  const queue = [...works];
+  const worker = async () => {
+    for (let work = queue.shift(); work; work = queue.shift()) {
+      const { key, sourceId, url } = work;
+      const outcome: LandingOutcome = url
+        ? await fetcher.open(url)
+        : { status: 'error', url: '', reason: 'No address' };
+      const payload = toLandingRecord(url ?? '', outcome);
+      stored.set(key, payload);
+      // Not requested at all, so there is nothing to remember about this work.
+      if (outcome.status === 'blocked' && outcome.reason.startsWith(HOST_LEFT)) continue;
+      // Saved one by one, so that an interrupted run opens no page twice.
+      await store.saveHarvestRecords([
+        { sourceApi: 'landing', externalId: key, sourceId, payload },
+      ]);
+    }
+  };
+  await Promise.all(Array.from({ length: WORKERS }, worker));
+  const seconds = Math.round((Date.now() - startedAt) / 1000);
+  console.log(`Requests: ${fetcher.requestCount} in ${seconds} s`);
+}
+
+function printOutcomes(works: WorkMetadata[], stored: Map<string, LandingRecord>): void {
+  const counts = new Map<string, number>();
+  for (const { key } of works) {
+    const record = stored.get(key);
+    const language = record?.signals ? (statedLanguage(record.signals) ?? 'no clear language') : '';
+    const line = `${siteOf(record?.finalUrl ?? '')}: ${record?.status} ${record?.reason ?? language}`;
+    counts.set(line, (counts.get(line) ?? 0) + 1);
+  }
+  for (const [line, count] of [...counts].sort((a, b) => b[1] - a[1])) {
+    console.log(`${count} x ${line}`);
+  }
+}
+
+/** Opens chosen works, to check what a site says about works we know. */
+async function openChosen(keys: string[]): Promise<void> {
   const store = await openStore();
   try {
-    const decisions = parseLanguageDecisions(
-      readFileSync(join('data', 'decisions', 'language-review.csv'), 'utf8'),
+    const works = await readWorkMetadata(store);
+    const chosen = keys.map((key) => {
+      const work = works.get(key);
+      if (!work) throw new Error(`Unknown work "${key}"`);
+      return work;
+    });
+    const stored = await readLandingRecords(store);
+    await openAll(
+      store,
+      chosen.filter(({ key }) => !stored.has(key)),
+      stored,
     );
+    for (const { key, title } of chosen) {
+      const record = stored.get(key);
+      const said = record?.signals ? JSON.stringify(readSignals(record.signals)) : record?.reason;
+      console.log(`${key} | ${record?.status} | ${said} | ${title}`);
+    }
+  } finally {
+    await store.close();
+  }
+}
+
+/** Opens the works in review on the sites whose language signal the maintainer trusts. */
+async function openTrusted(): Promise<void> {
+  const sites = parseLandingSites(readFileSync(SITES_CSV, 'utf8'));
+  const decisions = parseLanguageDecisions(readFileSync(DECISIONS_CSV, 'utf8'));
+  const store = await openStore();
+  try {
+    const groups = groupWorks((await readWorkMetadata(store)).values());
+    const stored = await readLandingRecords(store);
+    for (const group of REVIEW_GROUPS) {
+      const works = (groups.get(group) ?? []).filter(
+        ({ key, url }) =>
+          url !== null &&
+          !isFileUrl(url) &&
+          !decisions.has(key) &&
+          sites.get(siteOf(url)) === 'trusted',
+      );
+      const queue = works.filter(({ key }) => !stored.has(key));
+      console.log(`${group}: ${works.length} works on trusted sites, ${queue.length} to open`);
+      await openAll(store, queue, stored);
+      printOutcomes(works, stored);
+    }
+  } finally {
+    await store.close();
+  }
+}
+
+/** `pnpm harvest landing-lang`: what landing pages say about the language of works. */
+export async function landingLanguageCommand(args: string[]): Promise<void> {
+  const { values } = parseArgs({
+    args,
+    options: {
+      sample: { type: 'string' },
+      work: { type: 'string', multiple: true },
+      trusted: { type: 'boolean' },
+    },
+  });
+  if (values.trusted) return openTrusted();
+  if (values.work) return openChosen(values.work);
+  const size = Number(values.sample);
+  if (!Number.isInteger(size) || size < 1 || size > MAX_SAMPLE) {
+    throw new Error(
+      `Usage: pnpm harvest landing-lang (--sample <1-${MAX_SAMPLE}> | --work <doi> ... | --trusted)`,
+    );
+  }
+  return openSample(size);
+}
+
+/** The pilot: a sample of the unclear works, spread over journals. */
+async function openSample(size: number): Promise<void> {
+  const store = await openStore();
+  try {
+    const decisions = parseLanguageDecisions(readFileSync(DECISIONS_CSV, 'utf8'));
     const works = await readWorkMetadata(store);
     const groups = groupWorks(works.values());
 
@@ -110,27 +190,14 @@ export async function landingLanguageCommand(args: string[]): Promise<void> {
       }
     }
 
-    const stored = await readStored(store);
+    const stored = await readLandingRecords(store);
     const queue = sample.filter(({ work }) => !stored.has(work.key));
     console.log(`Sample: ${sample.length} works, ${queue.length} not opened before`);
-    const startedAt = Date.now();
-    const worker = async () => {
-      for (let item = queue.shift(); item; item = queue.shift()) {
-        const { key, sourceId, url } = item.work;
-        const outcome: LandingOutcome = url
-          ? await fetcher.open(url)
-          : { status: 'error', url: '', reason: 'No address' };
-        const payload = toRecord(url ?? '', outcome);
-        // Saved one by one, so that an interrupted run opens no page twice.
-        await store.saveHarvestRecords([
-          { sourceApi: 'landing', externalId: key, sourceId, payload },
-        ]);
-        stored.set(key, payload);
-      }
-    };
-    await Promise.all(Array.from({ length: WORKERS }, worker));
-    const seconds = Math.round((Date.now() - startedAt) / 1000);
-    console.log(`Requests: ${fetcher.requestCount} in ${seconds} s`);
+    await openAll(
+      store,
+      queue.map(({ work }) => work),
+      stored,
+    );
 
     const rows = sample.map(({ work, group, decision }) => {
       const record = stored.get(work.key);
@@ -143,7 +210,7 @@ export async function landingLanguageCommand(args: string[]): Promise<void> {
         decision: decision ?? '',
         status: record?.status ?? '',
         reason: record?.reason ?? '',
-        host: hostOf(record?.finalUrl ?? ''),
+        host: siteOf(record?.finalUrl ?? ''),
         platform:
           record?.signals?.meta.find(({ name }) => name.toLowerCase() === 'generator')?.content ??
           '',
@@ -190,7 +257,7 @@ export async function landingLanguageCommand(args: string[]): Promise<void> {
       const open = members.filter(({ url }) => url !== null && !isFileUrl(url));
       const hosts = new Map<string, number>();
       for (const { url } of open) {
-        const host = hostOf(url ?? '');
+        const host = siteOf(url ?? '');
         hosts.set(host, (hosts.get(host) ?? 0) + 1);
       }
       const top = [...hosts].sort((a, b) => b[1] - a[1]).slice(0, 5);

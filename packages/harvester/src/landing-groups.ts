@@ -9,6 +9,8 @@ export const GROUPS = [
   'ru title, az abstract',
   'en only, mostly az journal',
 ] as const;
+/** The groups that wait for a person. English-only works are not az in the first release. */
+export const REVIEW_GROUPS = GROUPS.slice(0, 3);
 export type Group = (typeof GROUPS)[number];
 
 /** A journal counts as mostly az when this many works with a known language are, and half of them. */
