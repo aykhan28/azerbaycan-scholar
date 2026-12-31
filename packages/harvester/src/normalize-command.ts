@@ -10,10 +10,10 @@ import {
   type WorkEntry,
 } from '@azerbaycan-scholar/store';
 import { stringify } from 'csv-stringify/sync';
+import { personKey } from './authors.ts';
 import { buildWork, HIDDEN_EMAIL } from './build-work.ts';
 import { decideWorks, readDecisions, type Decisions } from './decide-works.ts';
 import { isFileUrl } from './landing-page.ts';
-import { personKey } from './merge-duplicates.ts';
 import { parseSuppressions } from './suppressions.ts';
 
 const EXAMPLES = 10;
@@ -41,7 +41,7 @@ function table(rows: Iterable<[string, number]>): string {
 function countAcrossSources(entries: WorkEntry[]): number {
   const sources = new Map<string, Set<string>>();
   for (const { work } of entries) {
-    const author = personKey(work.authors[0]?.nameRaw ?? '');
+    const author = personKey(work.authors[0]?.name ?? '');
     if (author === '') continue;
     const key = [titleKey(work.title), work.pubYear, author].join('|');
     sources.set(key, (sources.get(key) ?? new Set()).add(work.sourceId));
@@ -140,6 +140,7 @@ export async function normalizeWorks(
       count(({ work }) => work.abstract === null && work.abstractAlt.length > 0),
     ],
     ['No authors', count(({ work }) => work.authors.length === 0)],
+    ['Joined author names separated', count(({ work }) => work.authors.some((a) => a.nameSplit))],
     ['No landing URL, not shown', count(({ work }) => work.landingUrl === null)],
     [
       'Publisher registered a file, link goes to the DOI',

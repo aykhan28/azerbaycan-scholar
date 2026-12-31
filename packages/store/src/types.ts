@@ -34,7 +34,12 @@ export interface Source {
 export type SourceInput = Omit<Source, 'lastHarvestedAt'>;
 
 export interface WorkAuthor {
+  /** The name to show. */
+  name: string;
+  /** The text of the source, which sometimes joins several people. */
   nameRaw: string;
+  /** Whether `name` was taken out of a `nameRaw` that joins several people. */
+  nameSplit: boolean;
   given: string | null;
   family: string | null;
   nameLatin: string | null;

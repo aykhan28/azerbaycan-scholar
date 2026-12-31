@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { SourceInput, Store } from '@azerbaycan-scholar/store';
 import { openTestStore } from '@azerbaycan-scholar/store/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { splitAuthors, splitNames, withoutOrganizations } from './authors.ts';
 import { chooseTitles, hideEmails, mergeAuthors } from './build-work.ts';
 import { decideWorks, type Decisions } from './decide-works.ts';
 import { toLandingRecord } from './landing-records.ts';
@@ -11,7 +12,7 @@ import { parseLanguageDecisions } from './language-decisions.ts';
 import { appendLanguageDecision, reviewWorks, selectForReview } from './language-review-command.ts';
 import { normalizeWorks } from './normalize-command.ts';
 import { parseSuppressions } from './suppressions.ts';
-import { doiUrl, withoutOrganizations } from './work-metadata.ts';
+import { doiUrl } from './work-metadata.ts';
 
 const source = (id: string): SourceInput => ({
   id,
@@ -137,7 +138,9 @@ describe('normalizeWorks', () => {
     });
     expect(work?.authors).toEqual([
       {
+        name: 'Əliyev Rəşad',
         nameRaw: 'Əliyev Rəşad',
+        nameSplit: false,
         given: 'Rəşad',
         family: 'Əliyev',
         nameLatin: 'Əliyev Rəşad',
@@ -204,6 +207,23 @@ describe('normalizeWorks', () => {
     ]);
   });
 
+  it('keeps an article apart that appeared in another volume, issue or page', async () => {
+    await crossref('10.1234/1', { volume: '5', issue: '01', page: '10-15' });
+    await crossref('10.1234/2', { volume: '5', issue: '1', page: '10–16' });
+    await crossref('10.1234/3');
+    await crossref('10.1234/4', { volume: '6', issue: '1', page: '10-15' });
+    await crossref('10.1234/5', { volume: '5', issue: '2', page: '10-15' });
+    await crossref('10.1234/6', { volume: '5', issue: '1', page: '20-25' });
+    await run();
+    const found = (await works()).map(({ doi, doiAlt }) => [doi, ...doiAlt].join(' '));
+    expect(found.sort()).toEqual([
+      '10.1234/1 10.1234/2 10.1234/3',
+      '10.1234/4',
+      '10.1234/5',
+      '10.1234/6',
+    ]);
+  });
+
   it('prefers the DOI of the article to one that names the whole issue', async () => {
     await crossref('10.1234/x.2024.1', { created: { 'date-time': '2020-01-01T00:00:00Z' } });
     await crossref('10.1234/x.2024.1.005');
@@ -266,6 +286,54 @@ describe('normalizeWorks', () => {
 });
 
 describe('work fields', () => {
+  const person = (name: string) => ({
+    name,
+    raw: name,
+    split: false,
+    given: null,
+    family: null,
+    orcid: '0000-0002-1825-0097',
+    affiliation: null,
+  });
+
+  it.each([
+    ['Lalə Əfəndiyeva, Səyyarə Əliyeva; Aysel Musayeva', 3],
+    ['Bədəlova A.N., Babaşlı B.H.', 2],
+    ['E.U.İsakov, N.C.Hüseynova', 2],
+    ['C.İ. Məmmədova, P.İ. Paşayeva C.İ. Məmmədova, P.İ. Paşayeva', 2],
+    ['Aynur Əliyeva və Rəşad Quliyev', 2],
+    ['Иван Петров и Анна Иванова', 2],
+    ['Əliyev Anar Vidadi oğlu, Quliyeva Lalə', 2],
+  ])('separates the people in %j', (text, count) => {
+    expect(splitNames(text)).toHaveLength(count);
+  });
+
+  it.each([
+    'Abdullayeva, G.B.',
+    'Huseynova, Aynura',
+    'Məmmədov, Cahangir Əbdüləli Oğlu',
+    'Aynur Şərifova,',
+    'Hajiyeva F.R., F.R.',
+    'K.S. Abdullayeva, İ.H. Mövlayev Ş.Z. Göyüşov',
+    'AMEA Fəlsəfə və Sosiologiya İnstitutu',
+    'Bakı filialı, texniki və texnoloji bölmə',
+    'Nizami Zeynalov, Ülviyyə Məmmədova Cəmilə Quliyeva, Aytac Rəcəbli',
+  ])('does not separate %j', (text) => {
+    expect(splitNames(text)).toBeNull();
+  });
+
+  it('keeps the original text, drops repeated people and an ORCID of unknown owner', () => {
+    const joined = 'Rəhimov Şəfahət Rəhim, Məmmədova Gülnarə Abdulla Rəhimov Şəfahət Rəhim';
+    const authors = splitAuthors([person(joined), person('Məmmədova Gülnarə Abdulla')]);
+    expect(authors).toMatchObject([
+      { name: 'Rəhimov Şəfahət Rəhim', raw: joined, split: true, orcid: null },
+      { name: 'Məmmədova Gülnarə Abdulla', raw: joined, split: true, orcid: null },
+    ]);
+    expect(splitAuthors([person('Aynur Şərifova,')])).toMatchObject([
+      { name: 'Aynur Şərifova', raw: 'Aynur Şərifova,', split: false },
+    ]);
+  });
+
   it('puts the Azerbaijani title first and leaves out other Azerbaijani ones', () => {
     const english = 'The question of national identity in the literature of Azerbaijan';
     expect(chooseTitles([english, TITLE, 'Qərbi Kaspi Universiteti, Məqalə müəllifi'])).toEqual({
@@ -289,14 +357,7 @@ describe('work fields', () => {
   });
 
   it('adds authors only Crossref has, but not another spelling of a known one', () => {
-    const person = (name: string) => ({
-      name,
-      given: null,
-      family: null,
-      orcid: null,
-      affiliation: null,
-    });
-    const names = (list: ReturnType<typeof mergeAuthors>) => list.map(({ nameRaw }) => nameRaw);
+    const names = (list: ReturnType<typeof mergeAuthors>) => list.map(({ name }) => name);
     expect(names(mergeAuthors([person('A. Əliyev')], [person('Aydın Əliyev')]))).toEqual([
       'A. Əliyev',
     ]);
@@ -310,9 +371,7 @@ describe('work fields', () => {
 
   it('leaves out organizations among the authors', () => {
     const authors = (...names: string[]) =>
-      withoutOrganizations(
-        names.map((name) => ({ name, given: null, family: null, orcid: null, affiliation: null })),
-      ).map(({ name }) => name);
+      withoutOrganizations(names.map(person)).map(({ name }) => name);
     expect(authors('AEM ( Azerbaijan Science Center )', 'Mahirə Quliyeva')).toEqual([
       'Mahirə Quliyeva',
     ]);

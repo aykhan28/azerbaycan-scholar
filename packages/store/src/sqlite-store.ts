@@ -92,7 +92,9 @@ const WORK_COLUMNS: Columns<Omit<Work, 'authors'>> = {
 };
 
 const AUTHOR_COLUMNS: Columns<WorkAuthor> = {
+  name: ['name', 'plain'],
   nameRaw: ['name_raw', 'plain'],
+  nameSplit: ['name_split', 'boolean'],
   given: ['given', 'plain'],
   family: ['family', 'plain'],
   nameLatin: ['name_latin', 'plain'],

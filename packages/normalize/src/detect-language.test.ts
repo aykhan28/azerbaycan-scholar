@@ -93,6 +93,27 @@ describe('detectLanguage', () => {
     expect(guess.confidence).toBeLessThan(CONFIDENT);
   });
 
+  it.each([
+    'Our blood memory 31 march',
+    'Body language',
+    'Nizami Ganjavi’s "Khamsa" and its heroes',
+    'Budaq Munshi Qazvini, author of “Javahir al-Akhbar"',
+  ])('leaves the short English title %j with an az abstract to a person', (title) => {
+    const abstract = 'Hər bir xalqın tarixində faciələr olub və məqalədə onlar araşdırılır.';
+    const guess = detectLanguage({ title, abstract });
+    expect(guess.confidence).toBeLessThan(CONFIDENT);
+    expect(guess.reasons.at(-1)).toBe('en title with an az abstract');
+  });
+
+  it.each(['Yuxunun fizioloji mexanizmi', 'Diferensial operatorlar', 'Microsoft Word redaktoru'])(
+    'still accepts the az title %j without az letters',
+    (title) => {
+      const abstract = 'Hər bir xalqın tarixində faciələr olub və məqalədə onlar araşdırılır.';
+      expect(detectLanguage({ title, abstract })).toMatchObject({ language: 'az' });
+      expect(detectLanguage({ title, abstract }).confidence).toBeGreaterThanOrEqual(CONFIDENT);
+    },
+  );
+
   it('decides works with English metadata only, but not those with an Azerbaijani title', () => {
     const work = { title: 'Waqfs and poverty alleviation in Azerbaijan', abstract: null };
     expect(detectLanguage(work)).toMatchObject({ language: 'en', confidence: CONFIDENT });

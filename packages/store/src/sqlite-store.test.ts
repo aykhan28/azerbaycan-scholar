@@ -27,7 +27,9 @@ const source: SourceInput = {
 };
 
 const author: WorkAuthor = {
-  nameRaw: 'Мамедов И. Ә.',
+  name: 'Мамедов И. Ә.',
+  nameRaw: 'Мамедов И. Ә., Əliyeva Aygün',
+  nameSplit: true,
   given: 'И. Ә.',
   family: 'Мамедов',
   nameLatin: 'Məmmədov İ. Ə.',

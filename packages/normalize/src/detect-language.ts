@@ -43,6 +43,24 @@ const FREQUENT_WORDS: Record<Language, Set<string>> = {
   ),
 };
 
+/**
+ * Common words of short English titles, which often have none of the frequent words above. None is
+ * also an Azerbaijani word or a loanword such as "modern" or the program "Word".
+ */
+const ENGLISH_TITLE_WORDS = words(
+  'about our how what why within over some new great between through against during ' +
+    'history story language linguistic literature literary writer writers author poet poem poems ' +
+    'poetry prose work works article articles view views life love memory blood body woman women ' +
+    'female child children people world country society social military army officials minister ' +
+    'heritage culture art music folk education teaching learning school student students teacher ' +
+    'textbook discussion skills knowledge science research method methods theory concept context ' +
+    'meaning vocabulary dictionary examples sources issues effect effects impact influence ' +
+    'treatment disease diseases patients health management economy economic growth market ' +
+    'development structure system systems modeling design water energy philosophy philosophical ' +
+    'philosopher moral creativity commentary treatise thinker mythology morphology neologisms ' +
+    'signatures impressions strategic partner heroic prominent western eastern ancient medieval',
+);
+
 /** Turkish endings where Azerbaijani has q or d: -mak/-maq, -mıştır/-mışdır, -maktadır. */
 const TURKISH_ENDING =
   /(?:mak|luk|arak|acak|tadir|tedir|(?:mi|mu|mü)ştir|(?:mu|mü)ştur|(?:mu|mü)ştür)$/;
@@ -197,6 +215,14 @@ function detectLatin(text: string, tokens: string[]): LanguageGuess {
   return guess;
 }
 
+/** An English title by its words, for short ones that the scores leave open. */
+function isEnglishTitle(title: string): boolean {
+  const lower = lowerCase(title);
+  if (/[əğşçöü]/.test(lower)) return false;
+  const tokens = lower.match(/[\p{L}\p{M}]+/gu) ?? [];
+  return tokens.some((token) => ENGLISH_TITLE_WORDS.has(token)) || /\p{L}{2}['’`´]s\s/u.test(lower);
+}
+
 /** Detects the language of one text, without knowing whether it is a title or an abstract. */
 export function detectTextLanguage(text: string): LanguageGuess {
   const lower = lowerCase(text);
@@ -279,6 +305,9 @@ function detectFromMetadata(work: {
       (text) => detectTextLanguage(text ?? '').language === 'az' && /[əә]/iu.test(text ?? ''),
     );
     return result(null, azerbaijani ? 0 : OTHER_LANGUAGE, 'another language');
+  }
+  if (abstract.language === 'az' && title.language !== 'en' && isEnglishTitle(work.title ?? '')) {
+    return result('az', 0.5, 'en title with an az abstract');
   }
   if (abstract.language === null) return result(title.language, title.confidence, 'title only');
   if (title.language === null) {

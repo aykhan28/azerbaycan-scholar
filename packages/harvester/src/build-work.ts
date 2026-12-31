@@ -6,9 +6,10 @@ import {
   titleKey,
 } from '@azerbaycan-scholar/normalize';
 import type { LocalizedText, WorkAuthor, WorkInput } from '@azerbaycan-scholar/store';
+import { personKey, type HarvestedAuthor } from './authors.ts';
 import { isFileUrl } from './landing-page.ts';
-import { personKey, type MergedWork } from './merge-duplicates.ts';
-import { doiUrl, type HarvestedAuthor, type HarvestedWork } from './work-metadata.ts';
+import type { MergedWork } from './merge-duplicates.ts';
+import { doiUrl, type HarvestedWork } from './work-metadata.ts';
 
 export const HIDDEN_EMAIL = '[e-poçt gizlədildi]';
 const EMAIL = /[\p{L}\p{N}._%+-]+\s?@\s?[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
@@ -91,8 +92,10 @@ export function mergeAuthors(
   });
   // When the lists have the same length, an unmatched name is another spelling, not a person more.
   if (crossref.length > openalex.length) authors.push(...rest);
-  return authors.map(({ name, given, family, orcid, affiliation }) => ({
-    nameRaw: name,
+  return authors.map(({ name, raw, split, given, family, orcid, affiliation }) => ({
+    name,
+    nameRaw: raw,
+    nameSplit: split,
     given,
     family,
     nameLatin: cyrillicToLatin(fixMixedScript(name)) || null,

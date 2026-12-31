@@ -1,15 +1,11 @@
-import { nameKey, titleKey } from '@azerbaycan-scholar/normalize';
+import { titleKey } from '@azerbaycan-scholar/normalize';
+import { personKey } from './authors.ts';
 import type { HarvestedWork } from './work-metadata.ts';
 
 export interface MergedWork {
   work: HarvestedWork;
   /** Other registrations of the same article, best first. */
   duplicates: HarvestedWork[];
-}
-
-/** The words of a name in a fixed order, because the APIs disagree which name comes first. */
-export function personKey(name: string): string {
-  return nameKey(name).split(' ').sort().join(' ');
 }
 
 /** Journal, title, year and first author; null when one is unknown and nothing can be compared. */
@@ -45,7 +41,22 @@ function compare(a: HarvestedWork, b: HarvestedWork, group: HarvestedWork[]): nu
   );
 }
 
-/** Joins the articles that were registered more than once in the same journal. */
+/**
+ * Whether two registrations can be the same appearance of an article. The same text in two issues
+ * is two works; a volume, issue or first page that only one of them states decides nothing.
+ */
+function samePlace(a: HarvestedWork, b: HarvestedWork): boolean {
+  const value = (text: string | null) => text?.toLowerCase().replace(/^0+(?=\d)/, '') ?? null;
+  const firstPage = (work: HarvestedWork) => value(work.pages?.split(/\s*[-–—]/)[0] ?? null);
+  const pairs = [
+    [value(a.volume), value(b.volume)],
+    [value(a.issue), value(b.issue)],
+    [firstPage(a), firstPage(b)],
+  ];
+  return pairs.every(([x, y]) => x === null || y === null || x === y);
+}
+
+/** Joins the articles that were registered more than once in the same place of a journal. */
 export function mergeDuplicates(works: Iterable<HarvestedWork>): MergedWork[] {
   const groups = new Map<string, HarvestedWork[]>();
   for (const work of works) {
@@ -55,7 +66,14 @@ export function mergeDuplicates(works: Iterable<HarvestedWork>): MergedWork[] {
     else groups.set(key, [work]);
   }
   return [...groups.values()].flatMap((group) => {
-    const [work, ...duplicates] = [...group].sort((a, b) => compare(a, b, group));
-    return work ? [{ work, duplicates }] : [];
+    const merged: MergedWork[] = [];
+    for (const work of [...group].sort((a, b) => compare(a, b, group))) {
+      const same = merged.find((other) =>
+        [other.work, ...other.duplicates].every((member) => samePlace(member, work)),
+      );
+      if (same) same.duplicates.push(work);
+      else merged.push({ work, duplicates: [] });
+    }
+    return merged;
   });
 }

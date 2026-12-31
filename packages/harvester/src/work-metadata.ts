@@ -7,6 +7,7 @@ import {
 } from '@azerbaycan-scholar/normalize';
 import type { Store } from '@azerbaycan-scholar/store';
 import { z } from 'zod';
+import { splitAuthors, withoutOrganizations, type HarvestedAuthor } from './authors.ts';
 
 /** What OpenAlex and Crossref together say about one work, as far as language needs it. */
 export interface WorkMetadata {
@@ -20,14 +21,6 @@ export interface WorkMetadata {
   url: string | null;
   /** False for records of whole journals, volumes and issues, and for records without a title. */
   isArticle: boolean;
-}
-
-export interface HarvestedAuthor {
-  name: string;
-  given: string | null;
-  family: string | null;
-  orcid: string | null;
-  affiliation: string | null;
 }
 
 /** Everything the harvest records of one DOI (or of one OpenAlex work without DOI) state. */
@@ -132,18 +125,6 @@ function orcidOf(value: string | null | undefined): string | null {
   return /\d{4}-\d{4}-\d{4}-\d{3}[\dX]/.exec(value?.toUpperCase() ?? '')?.[0] ?? null;
 }
 
-/** Azerbaijan Science Center registers itself as an author of the articles it publishes. */
-const PUBLISHER = /azerbaijan science cent|azerbaycan elm merkezi/i;
-const ORGANIZATION =
-  /universit|institut|akademi|academy|mərkəz|merkez|\bcent(?:er|re)\b|центр|университет|институт|академия|nazirliy/iu;
-
-/** Leaves out organizations among the authors, but keeps one that is the only author. */
-export function withoutOrganizations(authors: HarvestedAuthor[]): HarvestedAuthor[] {
-  const others = authors.filter(({ name }) => !PUBLISHER.test(name));
-  const people = others.filter(({ name }) => !ORGANIZATION.test(name));
-  return people.length > 0 ? people : others;
-}
-
 function joined(values: (string | null | undefined)[]): string | null {
   return [...new Set(values.map(line).filter((value) => value !== null))].join('; ') || null;
 }
@@ -209,6 +190,8 @@ function addOpenalex(work: HarvestedWork, record: z.output<typeof openalexSchema
       return name
         ? {
             name,
+            raw: name,
+            split: false,
             given: null,
             family: null,
             orcid: orcidOf(author.raw_orcid),
@@ -216,7 +199,7 @@ function addOpenalex(work: HarvestedWork, record: z.output<typeof openalexSchema
           }
         : [];
     });
-    work.openalexAuthors = withoutOrganizations(authors);
+    work.openalexAuthors = withoutOrganizations(splitAuthors(authors));
   }
 }
 
@@ -247,9 +230,19 @@ function addCrossref(work: HarvestedWork, record: z.output<typeof crossrefSchema
       const family = line(author.family);
       const name = [given, family].filter(Boolean).join(' ') || line(author.name);
       const affiliation = joined((author.affiliation ?? []).map((place) => place.name));
-      return name ? { name, given, family, orcid: orcidOf(author.ORCID), affiliation } : [];
+      return name
+        ? {
+            name,
+            raw: name,
+            split: false,
+            given,
+            family,
+            orcid: orcidOf(author.ORCID),
+            affiliation,
+          }
+        : [];
     });
-    work.crossrefAuthors = withoutOrganizations(authors);
+    work.crossrefAuthors = withoutOrganizations(splitAuthors(authors));
   }
 }
 
