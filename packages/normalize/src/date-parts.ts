@@ -6,6 +6,11 @@ export interface PartialDate {
   date: string | null;
 }
 
+/** The date as far as it is known: `YYYY-MM-DD`, `YYYY-MM` or `YYYY`. */
+export function isoDate({ year, month, date }: PartialDate): string {
+  return date ?? (month === null ? String(year) : `${year}-${String(month).padStart(2, '0')}`);
+}
+
 /**
  * Reads the first date of a Crossref date object. Missing or impossible parts stay null; they
  * are never filled in.

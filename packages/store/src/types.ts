@@ -44,7 +44,8 @@ export interface WorkAuthor {
 
 export interface Work extends WorkIdentity {
   id: string;
-  openalexId: string | null;
+  /** Other DOIs of the same article, normalized. */
+  doiAlt: string[];
   titleAlt: LocalizedText[];
   abstract: string | null;
   abstractAlt: LocalizedText[];
@@ -52,7 +53,7 @@ export interface Work extends WorkIdentity {
   language: 'az';
   languageConfidence: number | null;
   languageSource: 'detector' | 'openalex' | 'crossref' | 'manual' | 'landing';
-  /** Dates are ISO `YYYY-MM-DD`; partly known dates stay null. */
+  /** Dates are ISO: `YYYY-MM-DD`, or `YYYY-MM` or `YYYY` when no more is known. */
   dateReceived: string | null;
   dateAccepted: string | null;
   datePublishedOnline: string | null;
@@ -82,6 +83,19 @@ export type WorkInput = Omit<
 export interface UpsertWorkResult {
   id: string;
   outcome: 'inserted' | 'updated' | 'unchanged';
+}
+
+/** A work for `replaceWorks`. A reason hides it, null shows it. */
+export interface WorkEntry {
+  work: WorkInput;
+  suppressedReason: string | null;
+}
+
+export interface ReplaceWorksResult {
+  inserted: number;
+  updated: number;
+  unchanged: number;
+  deleted: number;
 }
 
 export interface VisibilityOptions {
@@ -162,6 +176,11 @@ export interface Store {
   countWorks(filter?: WorkFilter): Promise<number>;
   /** Throws `WorkIdConflictError` when the derived id already belongs to another work. */
   upsertWork(work: WorkInput): Promise<UpsertWorkResult>;
+  /**
+   * Makes the stored works exactly these, completely or not at all. Works that did not change are
+   * not touched; works that are not in the list are deleted, since they can be built again.
+   */
+  replaceWorks(entries: WorkEntry[]): Promise<ReplaceWorksResult>;
   /** A reason hides the work, null shows it again. Returns false when the work is unknown. */
   setWorkSuppression(id: string, reason: string | null): Promise<boolean>;
 
@@ -190,6 +209,8 @@ export interface Store {
   /** Oldest first. */
   listHarvestRuns(sourceId: string): Promise<HarvestRun[]>;
 
+  /** Makes the stored reviews exactly these. */
+  replaceLanguageReviews(reviews: LanguageReview[]): Promise<void>;
   upsertLanguageReview(review: LanguageReview): Promise<void>;
   listLanguageReviews(options?: { undecidedOnly?: boolean }): Promise<LanguageReview[]>;
 

@@ -37,6 +37,7 @@ const author: WorkAuthor = {
 
 const work: WorkInput = {
   doi: '10.36719/2663-4619/65/12-16',
+  doiAlt: ['10.5281/zenodo.1'],
   openalexId: 'W3000000001',
   sourceId: 'elmi-eser',
   title: 'İqtisadi inkişafın ədəbiyyatda işıqlandırılması',
@@ -147,7 +148,7 @@ describe('works', () => {
 
   it('stores works without a DOI side by side', async () => {
     await store.upsertWork({ ...work, doi: null });
-    await store.upsertWork({ ...work, doi: null, pubYear: 2022 });
+    await store.upsertWork({ ...work, doi: null, openalexId: 'W2' });
     expect(await store.countWorks()).toBe(2);
   });
 
@@ -157,10 +158,31 @@ describe('works', () => {
     const setDoi = db.prepare('UPDATE works SET doi = ? WHERE id = ?');
     expect(() => setDoi.run(work.doi, other.id)).toThrow('UNIQUE');
     expect(() => setDoi.run('10.1234/ABC', id)).toThrow('CHECK');
-    await expect(store.upsertWork({ ...work, dateAccepted: '2021-04' })).rejects.toThrow('CHECK');
+    await expect(store.upsertWork({ ...work, dateAccepted: '04.2021' })).rejects.toThrow('CHECK');
     await expect(store.upsertWork({ ...work, doi: null, sourceId: 'nope' })).rejects.toThrow(
       'FOREIGN KEY',
     );
+  });
+
+  it('stores dates that stop at the month or the year', async () => {
+    const dates = { dateAccepted: '2021-04', datePublishedPrint: '2021' };
+    const { id } = await store.upsertWork({ ...work, ...dates });
+    expect(await store.getWork(id)).toMatchObject(dates);
+  });
+
+  it('replaces all works at once, or none when one is invalid', async () => {
+    const { id } = await store.upsertWork(work);
+    const other = { ...work, doi: '10.1234/b' };
+    const entry = { work: other, suppressedReason: null };
+    await expect(store.replaceWorks([entry, entry])).rejects.toThrow('Two works');
+    expect(await store.getWork(id)).not.toBeNull();
+    expect(await store.replaceWorks([entry])).toEqual({
+      inserted: 1,
+      updated: 0,
+      unchanged: 0,
+      deleted: 1,
+    });
+    expect((await store.listWorks()).map(({ doi }) => doi)).toEqual(['10.1234/b']);
   });
 
   it('hides suppressed works, also after another upsert', async () => {

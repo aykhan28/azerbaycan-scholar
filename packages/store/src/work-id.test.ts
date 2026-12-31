@@ -3,6 +3,7 @@ import { workId, type WorkIdentity } from './work-id.ts';
 
 const work: WorkIdentity = {
   doi: null,
+  openalexId: null,
   sourceId: 'elmi-eser',
   title: 'İqtisadiyyat və qida',
   pubYear: 2021,
@@ -28,10 +29,19 @@ describe('workId', () => {
 
   it('ignores title, source and year when there is a DOI', () => {
     const doi = '10.30546/abc.2024';
-    expect(workId({ doi, sourceId: 'x', title: 'Y', pubYear: null })).toBe('dfhgyqhu5mqu');
+    expect(workId({ doi, openalexId: 'W1', sourceId: 'x', title: 'Y', pubYear: null })).toBe(
+      'dfhgyqhu5mqu',
+    );
   });
 
-  it('uses source, normalized title and year without a DOI', () => {
+  it('uses the OpenAlex id without a DOI, whatever the title says', () => {
+    const openalexId = 'W4306533428';
+    expect(workId({ ...work, openalexId })).toBe('zy6aawtkye4l');
+    expect(workId({ ...work, openalexId, title: 'Y', pubYear: null })).toBe('zy6aawtkye4l');
+    expect(() => workId({ ...work, openalexId: 'https://openalex.org/W1' })).toThrow('OpenAlex');
+  });
+
+  it('uses source, normalized title and year without either', () => {
     expect(workId({ ...work, title: 'İQTİSADİYYAT  VƏ QIDA.' })).toBe('dbvcbkm26th2');
     expect(workId({ ...work, title: 'İqtisadiyyat və qıda' })).toBe('dbvcbkm26th2');
     expect(workId({ ...work, title: 'İqtisadiyyat və qıda', pubYear: 2022 })).not.toBe(

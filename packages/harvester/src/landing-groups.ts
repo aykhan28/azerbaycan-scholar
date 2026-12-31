@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
-import { CONFIDENT, detectLanguage, detectTextLanguage } from '@azerbaycan-scholar/normalize';
+import {
+  CONFIDENT,
+  detectLanguage,
+  detectTextLanguage,
+  type LanguageGuess,
+} from '@azerbaycan-scholar/normalize';
 import { isFileUrl } from './landing-page.ts';
 import type { WorkMetadata } from './work-metadata.ts';
 
@@ -13,6 +18,17 @@ export const GROUPS = [
 export const REVIEW_GROUPS = GROUPS.slice(0, 3);
 export type Group = (typeof GROUPS)[number];
 
+/** Why the detector could not settle a work, for the three groups of the maintainer's rules. */
+export function reviewGroup(guess: LanguageGuess): Group | null {
+  const why = guess.reasons.at(-1);
+  if (why === 'en title with an az abstract') return 'en title, az abstract';
+  if (why === 'ru title with an az abstract') return 'ru title, az abstract';
+  if (why === 'another title is Azerbaijani' && guess.language === 'en') {
+    return 'en record, az second title';
+  }
+  return null;
+}
+
 /** A journal counts as mostly az when this many works with a known language are, and half of them. */
 const MIN_KNOWN_WORKS = 10;
 
@@ -24,19 +40,15 @@ export function groupWorks(works: Iterable<WorkMetadata>): Map<Group, WorkMetada
   for (const work of works) {
     if (!work.isArticle || work.title === null) continue;
     const guess = detectLanguage(work);
-    const why = guess.reasons.at(-1);
+    const group = reviewGroup(guess);
     const title = detectTextLanguage(work.title).language;
     const counts = known.get(work.sourceId) ?? { az: 0, all: 0 };
     known.set(work.sourceId, counts);
-    if (why === 'another title is Azerbaijani') {
-      if (guess.language === 'en') groups.get('en record, az second title')?.push(work);
-    } else if (why === 'ru title with an az abstract') {
-      groups.get('ru title, az abstract')?.push(work);
-    } else if (guess.language === 'en' && guess.confidence >= CONFIDENT) {
+    if (group) groups.get(group)?.push(work);
+    else if (guess.language === 'en' && guess.confidence >= CONFIDENT) {
       englishOnly.push(work);
       continue;
     }
-    if (why === 'en title with an az abstract') groups.get('en title, az abstract')?.push(work);
     counts.all++;
     if (guess.language === 'az' && title !== 'ru') counts.az++;
   }

@@ -1,6 +1,6 @@
 // Pure text functions shared by Node and the browser; no Node-only APIs.
 export { invertedIndexToText, jatsToText } from './abstract.ts';
-export { parseDateParts, type PartialDate } from './date-parts.ts';
+export { isoDate, parseDateParts, type PartialDate } from './date-parts.ts';
 export {
   CONFIDENT,
   detectLanguage,

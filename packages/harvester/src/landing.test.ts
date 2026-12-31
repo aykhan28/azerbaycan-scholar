@@ -257,7 +257,7 @@ describe('landing language', () => {
     });
   });
 
-  it('puts the maintainer first and a confident detector second', () => {
+  it('puts the maintainer first, then the landing page, then a confident detector', () => {
     const landing = page(good, 'ru');
     const sure = { language: 'az' as const, confidence: 0.95, reasons: [] };
     expect(resolveLanguage({ decision: 'az', guess: unsure, landing, sites })).toEqual({
@@ -265,9 +265,12 @@ describe('landing language', () => {
       source: 'manual',
     });
     expect(resolveLanguage({ decision: undefined, guess: sure, landing, sites })).toEqual({
-      verdict: 'az',
-      source: 'detector',
+      verdict: 'not_az',
+      source: 'landing',
     });
+    expect(
+      resolveLanguage({ decision: undefined, guess: sure, landing: undefined, sites }),
+    ).toEqual({ verdict: 'az', source: 'detector' });
   });
 
   it('rejects a site given twice', () => {

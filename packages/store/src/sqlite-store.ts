@@ -18,8 +18,10 @@ import type {
   Store,
   UpsertWorkResult,
   VisibilityOptions,
+  ReplaceWorksResult,
   Work,
   WorkAuthor,
+  WorkEntry,
   WorkFilter,
   WorkInput,
 } from './types.ts';
@@ -54,6 +56,7 @@ const SOURCE_COLUMNS: Columns<SourceInput> = {
 
 const WORK_INPUT_COLUMNS: Columns<Omit<WorkInput, 'authors'>> = {
   doi: ['doi', 'plain'],
+  doiAlt: ['doi_alt', 'json'],
   openalexId: ['openalex_id', 'plain'],
   sourceId: ['source_id', 'plain'],
   title: ['title', 'plain'],
@@ -214,6 +217,10 @@ export function createSqliteStore(db: Database): Store {
       `${insertSql('works', ['id', ...workInputColumns, 'created_at', 'updated_at'])}
        ON CONFLICT (id) DO UPDATE SET ${assignments([...workInputColumns, 'updated_at'])}`,
     ),
+    listWorkIds: db.prepare<[], { id: string; suppressed_reason: string | null }>(
+      'SELECT id, suppressed_reason FROM works',
+    ),
+    deleteWork: db.prepare<[string]>('DELETE FROM works WHERE id = ?'),
     suppressWork: db.prepare<[Row]>(
       'UPDATE works SET suppressed = @suppressed, suppressed_reason = @reason WHERE id = @id',
     ),
@@ -308,6 +315,37 @@ export function createSqliteStore(db: Database): Store {
       statements.insertAuthor.run({ ...author, work_id: id, position: index + 1 });
     });
     return { id, outcome: existing ? 'updated' : 'inserted' };
+  });
+
+  const replaceWorks = db.transaction((entries: WorkEntry[]): ReplaceWorksResult => {
+    const wanted = new Set(entries.map(({ work }) => workId(work)));
+    const stored = new Map(statements.listWorkIds.all().map((row) => [row.id, row]));
+    const result = { inserted: 0, updated: 0, unchanged: 0, deleted: 0 };
+    for (const id of stored.keys()) {
+      if (wanted.has(id)) continue;
+      statements.deleteWork.run(id);
+      result.deleted++;
+    }
+    if (wanted.size !== entries.length) {
+      const seen = new Set<string>();
+      const twice = entries.find(({ work }) => seen.size === seen.add(workId(work)).size);
+      throw new Error(`Two works have the id of "${twice?.work.title}"`);
+    }
+    for (const { work, suppressedReason: reason } of entries) {
+      const { id, outcome } = upsertWork(work);
+      result[outcome]++;
+      if ((stored.get(id)?.suppressed_reason ?? null) !== reason) {
+        statements.suppressWork.run({ id, suppressed: reason === null ? 0 : 1, reason });
+      }
+    }
+    return result;
+  });
+
+  const replaceLanguageReviews = db.transaction((reviews: LanguageReview[]) => {
+    db.prepare('DELETE FROM language_review').run();
+    for (const review of reviews) {
+      statements.upsertLanguageReview.run(toRow(LANGUAGE_REVIEW_COLUMNS, review));
+    }
   });
 
   const saveHarvestRecords = db.transaction((records: HarvestRecordInput[]) => {
@@ -407,6 +445,10 @@ export function createSqliteStore(db: Database): Store {
       return upsertWork(work);
     },
 
+    async replaceWorks(entries: WorkEntry[]) {
+      return replaceWorks(entries);
+    },
+
     async setWorkSuppression(id: string, reason: string | null) {
       const suppressed = reason === null ? 0 : 1;
       return statements.suppressWork.run({ id, suppressed, reason }).changes > 0;
@@ -419,6 +461,12 @@ export function createSqliteStore(db: Database): Store {
     async listHarvestRecords(options: ListHarvestRecordsOptions) {
       const conditions = ['id > @after_id'];
       const parameters: Row = { after_id: options.afterId ?? '', limit: options.limit };
+      if (options.sourceApi !== undefined) {
+        // Ids start with the API, so this range spares reading the records of the others.
+        parameters.after_id = options.afterId ?? `${options.sourceApi}:`;
+        parameters.before_id = `${options.sourceApi};`;
+        conditions.push('id < @before_id');
+      }
       if (options.sourceId !== undefined) {
         conditions.push('source_id = @source_id');
         parameters.source_id = options.sourceId;
@@ -482,6 +530,10 @@ export function createSqliteStore(db: Database): Store {
       return statements.listHarvestRuns
         .all(sourceId)
         .map((row) => fromRow(HARVEST_RUN_COLUMNS, row));
+    },
+
+    async replaceLanguageReviews(reviews: LanguageReview[]) {
+      replaceLanguageReviews(reviews);
     },
 
     async upsertLanguageReview(review: LanguageReview) {

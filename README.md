@@ -67,6 +67,14 @@ Copy `.env.example` to `.env` to set a contact address and a free OpenAlex API k
 a key the harvester works, but with a tenth of the daily budget and at most 10,000 works per
 journal. After each run, `data/build/<api>-report.csv` lists the counts and errors.
 
+The next step joins these records into works and keeps the Azerbaijani ones. It can be repeated
+at any time without harvesting again, and applies the decisions in `data/decisions/`:
+
+```bash
+pnpm harvest normalize                    # writes data/build/normalize-report.md
+pnpm admin language-review --source <id>  # decide works whose language is unclear
+```
+
 Manual corrections go into `data/sources.overrides.csv` (`id,field,value`);
 `sources:build` applies them last.
 

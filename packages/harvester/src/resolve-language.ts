@@ -17,18 +17,18 @@ export interface LanguageVerdict {
 }
 
 /**
- * Decides whether a work is Azerbaijani: the maintainer's decision first, then a confident
- * detector, then what the landing page states if its site is trusted. The rest needs a person.
+ * Decides whether a work is Azerbaijani: the maintainer's decision first, then what the landing
+ * page states if its site is trusted, then a confident detector. The rest needs a person.
  */
 export function resolveLanguage(evidence: LanguageEvidence): LanguageVerdict {
   const { decision, guess, landing, sites } = evidence;
   if (decision) return { verdict: decision, source: 'manual' };
-  if (guess.confidence >= CONFIDENT) {
-    return { verdict: guess.language === 'az' ? 'az' : 'not_az', source: 'detector' };
-  }
   if (landing?.signals && sites.get(siteOf(landing.finalUrl)) === 'trusted') {
     const stated = statedLanguage(landing.signals);
     if (stated) return { verdict: stated === 'az' ? 'az' : 'not_az', source: 'landing' };
+  }
+  if (guess.confidence >= CONFIDENT) {
+    return { verdict: guess.language === 'az' ? 'az' : 'not_az', source: 'detector' };
   }
   return { verdict: 'review', source: 'detector' };
 }

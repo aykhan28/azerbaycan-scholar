@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { openStore, type Store } from '@azerbaycan-scholar/store';
 import { stringify } from 'csv-stringify/sync';
+import { LANDING_SITES_CSV, LANGUAGE_DECISIONS_CSV } from './decide-works.ts';
 import { GROUPS, groupWorks, pickSpread, REVIEW_GROUPS } from './landing-groups.ts';
 import {
   createLandingFetcher,
@@ -28,8 +29,6 @@ const HOST_INTERVAL_MS = 4000;
 /** Hosts visited at the same time. */
 const WORKERS = 6;
 const MAX_SAMPLE = 100;
-const DECISIONS_CSV = join('data', 'decisions', 'language-review.csv');
-const SITES_CSV = join('data', 'decisions', 'landing-language-sites.csv');
 
 interface SampleItem {
   work: WorkMetadata;
@@ -119,8 +118,8 @@ async function openChosen(keys: string[]): Promise<void> {
 
 /** Opens the works in review on the sites whose language signal the maintainer trusts. */
 async function openTrusted(): Promise<void> {
-  const sites = parseLandingSites(readFileSync(SITES_CSV, 'utf8'));
-  const decisions = parseLanguageDecisions(readFileSync(DECISIONS_CSV, 'utf8'));
+  const sites = parseLandingSites(readFileSync(LANDING_SITES_CSV, 'utf8'));
+  const decisions = parseLanguageDecisions(readFileSync(LANGUAGE_DECISIONS_CSV, 'utf8'));
   const store = await openStore();
   try {
     const groups = groupWorks((await readWorkMetadata(store)).values());
@@ -168,7 +167,7 @@ export async function landingLanguageCommand(args: string[]): Promise<void> {
 async function openSample(size: number): Promise<void> {
   const store = await openStore();
   try {
-    const decisions = parseLanguageDecisions(readFileSync(DECISIONS_CSV, 'utf8'));
+    const decisions = parseLanguageDecisions(readFileSync(LANGUAGE_DECISIONS_CSV, 'utf8'));
     const works = await readWorkMetadata(store);
     const groups = groupWorks(works.values());
 

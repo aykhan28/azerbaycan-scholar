@@ -16,6 +16,7 @@
     "test": "vitest run",
     "store:migrate": "node packages/store/src/migrate-cli.ts",
     "harvest": "node packages/harvester/src/cli.ts",
+    "admin": "node packages/harvester/src/admin-cli.ts",
     "sources:build": "node scripts/inventory-to-csv.ts"
   },
   "devDependencies": {

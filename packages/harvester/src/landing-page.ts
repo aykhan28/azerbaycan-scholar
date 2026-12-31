@@ -36,8 +36,10 @@ const BOT_CHECK =
 /** Whether an address is known to be a file, so that it is not requested at all. */
 export function isFileUrl(url: string): boolean {
   try {
-    const { host, pathname } = new URL(url);
-    return FILE_VIEWER.test(host) || FILE_PATH.test(decodeURI(pathname));
+    const { host, pathname, search } = new URL(url);
+    return (
+      FILE_VIEWER.test(host) || FILE_PATH.test(decodeURI(pathname)) || /\.pdf(?:&|$)/i.test(search)
+    );
   } catch {
     return false;
   }

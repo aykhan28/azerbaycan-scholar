@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openStore } from '@azerbaycan-scholar/store';
 import { landingLanguageCommand } from './landing-command.ts';
+import { normalizeCommand } from './normalize-command.ts';
 import { runCommand } from './run-command.ts';
 import { parseSourcesCsv } from './sources-csv.ts';
 import { syncSources } from './sync-sources.ts';
@@ -27,6 +28,7 @@ async function sourcesSync(): Promise<void> {
 
 const commands: Record<string, (args: string[]) => Promise<void>> = {
   run: runCommand,
+  normalize: normalizeCommand,
   'landing-lang': landingLanguageCommand,
   'sources:sync': sourcesSync,
 };
