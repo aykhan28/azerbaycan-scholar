@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { groupWorks, pickSpread } from './landing-groups.ts';
-import { createLandingFetcher, isFileUrl } from './landing-page.ts';
+import { articlePageUrl, createLandingFetcher, isFileUrl } from './landing-page.ts';
 import { toLandingRecord } from './landing-records.ts';
 import { extractSignals, languageCode, readSignals, statedLanguage } from './landing-signals.ts';
 import { parseLandingSites } from './landing-sites.ts';
@@ -112,6 +112,26 @@ describe('createLandingFetcher', () => {
     const before = requests.length;
     expect(await fetcher.open('https://a.example/2')).toMatchObject({ status: 'blocked' });
     expect(requests).toHaveLength(before);
+  });
+});
+
+describe('articlePageUrl', () => {
+  it.each([
+    [
+      'https://j.example/index.php/x/article/view/59/65',
+      'https://j.example/index.php/x/article/view/59',
+    ],
+    ['https://j.example/sr/article/view/411/264', 'https://j.example/sr/article/view/411'],
+    ['https://cyberleninka.ru/article/n/ad/pdf', 'https://cyberleninka.ru/article/n/ad'],
+    ['https://j.example/x/article/view/59', 'https://j.example/x/article/view/59'],
+    ['https://j.example/meqale/2024/65', 'https://j.example/meqale/2024/65'],
+  ])('turns %s into %s', (address, page) => {
+    expect(articlePageUrl(address)).toBe(page);
+  });
+
+  it('knows other files by their address', () => {
+    expect(isFileUrl('https://j.example/meqale/ad/pdf')).toBe(true);
+    expect(isFileUrl('https://j.example/uploads/files/2024-02/12-18.pd')).toBe(true);
   });
 });
 

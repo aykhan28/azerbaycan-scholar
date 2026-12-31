@@ -38,7 +38,10 @@ jobs:
         run: |
           pnpm harvest sources:sync
           pnpm harvest sources:sync | grep ' 0 inserted, 0 updated'
+      # The harvested data is not in git, so the site is built from a few fixture works.
+      - run: pnpm --filter web fixtures
       - run: pnpm --filter web build
+      - run: pnpm --filter web check
       - name: Check the static export
         run: |
           test -f apps/web/out/index.html

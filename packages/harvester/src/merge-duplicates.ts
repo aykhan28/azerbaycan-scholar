@@ -31,7 +31,7 @@ function rank(work: HarvestedWork, group: HarvestedWork[]): number {
  * This publisher registered many articles twice, once with the pages 1-3 whatever the real ones
  * are (maintainer's decision; no other prefix does this).
  */
-function hasPlaceholderPages(work: HarvestedWork): boolean {
+export function hasPlaceholderPages(work: HarvestedWork): boolean {
   return (
     (work.doi?.startsWith('10.28942/') ?? false) && /^0*1\s*[-–—]\s*0*3$/.test(work.pages ?? '')
   );

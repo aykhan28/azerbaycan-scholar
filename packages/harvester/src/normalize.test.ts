@@ -224,6 +224,29 @@ describe('normalizeWorks', () => {
     ]);
   });
 
+  it('leaves az works of one publisher with an English original title to a person', async () => {
+    const fields = { 'original-title': ['The history of the literary language'] };
+    await crossref('10.36719/a', fields);
+    await crossref('10.36719/b', { title: ['Azərbaycan dilinin tarixi məsələləri'] });
+    await crossref('10.1234/a', { ...fields, title: ['Ədəbi dilin üslub məsələləri'] });
+    await run();
+    expect((await works()).map(({ doi }) => doi).sort()).toEqual(['10.1234/a', '10.36719/b']);
+    expect(await store.listLanguageReviews()).toMatchObject([
+      { harvestRecordId: 'crossref:10.36719/a', guess: 'az', decision: null },
+    ]);
+    const { articles } = await decideWorks(store, decisions);
+    expect(selectForReview(articles, 'original-title-en')).toHaveLength(1);
+    decisions.languages.set('10.36719/a', 'az');
+    await run();
+    expect(await works()).toHaveLength(3);
+  });
+
+  it('shows no placeholder pages', async () => {
+    await crossref('10.28942/a', { page: '1-3' });
+    await run();
+    expect((await works())[0]?.pages).toBeNull();
+  });
+
   it('ignores the placeholder pages 1-3 of one publisher within an issue', async () => {
     await crossref('10.28942/a', { volume: '3', issue: '2', page: '1-3' });
     await crossref('10.28942/b', { volume: '3', issue: '2', page: '120-123' });

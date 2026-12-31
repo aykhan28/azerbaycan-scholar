@@ -14,15 +14,17 @@ export const GROUPS = [
   'ru title, az abstract',
   'en only, mostly az journal',
 ] as const;
+export const ORIGINAL_TITLE_EN = 'the original title is English';
 /** The groups that wait for a person. English-only works are not az in the first release. */
 export const REVIEW_GROUPS = GROUPS.slice(0, 3);
-export type Group = (typeof GROUPS)[number];
+export type Group = (typeof GROUPS)[number] | 'az title, en original title';
 
 /** Why the detector could not settle a work, for the three groups of the maintainer's rules. */
 export function reviewGroup(guess: LanguageGuess): Group | null {
   const why = guess.reasons.at(-1);
   if (why === 'en title with an az abstract') return 'en title, az abstract';
   if (why === 'ru title with an az abstract') return 'ru title, az abstract';
+  if (why === ORIGINAL_TITLE_EN) return 'az title, en original title';
   if (why === 'another title is Azerbaijani' && guess.language === 'en') {
     return 'en record, az second title';
   }

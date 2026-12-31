@@ -7,6 +7,7 @@ import {
 } from '@azerbaycan-scholar/normalize';
 import type { Store } from '@azerbaycan-scholar/store';
 import { z } from 'zod';
+import { articlePageUrl } from './landing-page.ts';
 import { splitAuthors, withoutOrganizations, type HarvestedAuthor } from './authors.ts';
 
 /** What OpenAlex and Crossref together say about one work, as far as language needs it. */
@@ -33,6 +34,8 @@ export interface HarvestedWork extends WorkMetadata {
   openalexId: string | null;
   /** When Crossref first registered the DOI; null when only OpenAlex knows the work. */
   registeredAt: string | null;
+  /** Crossref's `original-title`. */
+  originalTitles: string[];
   subtitles: string[];
   /** Crossref first. */
   abstracts: { text: string; source: 'crossref' | 'openalex' }[];
@@ -161,7 +164,8 @@ function addAbstract(work: HarvestedWork, source: 'crossref' | 'openalex', value
   work.abstract = work.abstracts[0]?.text.replace(/\s+/g, ' ') ?? null;
 }
 
-function addUrl(work: HarvestedWork, source: 'crossref' | 'openalex', url: string): void {
+function addUrl(work: HarvestedWork, source: 'crossref' | 'openalex', address: string): void {
+  const url = articlePageUrl(address);
   if (!/^https?:\/\//i.test(url) || /^https?:\/\/(?:dx\.)?doi\.org\//i.test(url)) return;
   if (source === 'crossref') work.urls.unshift(url);
   else work.urls.push(url);
@@ -207,6 +211,9 @@ function addCrossref(work: HarvestedWork, record: z.output<typeof crossrefSchema
   const asserted = (name: string) =>
     assertedDate(record.assertion?.find((assertion) => assertion.name === name)?.value);
   addTitles(work, [...(record.title ?? []), ...(record['original-title'] ?? [])]);
+  work.originalTitles.push(
+    ...(record['original-title'] ?? []).map(line).filter((value) => value !== null),
+  );
   work.subtitles.push(...(record.subtitle ?? []).map(line).filter((value) => value !== null));
   addAbstract(work, 'crossref', jatsToText(record.abstract ?? ''));
   addUrl(work, 'crossref', record.resource?.primary?.URL ?? '');
@@ -266,6 +273,7 @@ export async function readWorkMetadata(
         registeredAt: null,
         title: null,
         otherTitles: [],
+        originalTitles: [],
         subtitles: [],
         abstract: null,
         abstracts: [],

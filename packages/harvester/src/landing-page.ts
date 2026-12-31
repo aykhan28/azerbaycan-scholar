@@ -26,12 +26,32 @@ export const HOST_LEFT = 'Host left earlier';
 const TIMEOUT_MS = 30_000;
 const MAX_REDIRECTS = 6;
 const MAX_BYTES = 2_000_000;
-const FILE_PATH = /\.(?:pdf|docx?|epub|zip|rar)$|\/(?:article\/)?download\//i;
+const FILE_PATH =
+  /\.(?:pdf|docx?|epub|zip|rar)$|\/(?:article\/)?download\/|\/pdf\/?$|\/uploads\/files\//i;
+/** OJS shows a file of an article at /article/view/<article>/<file>. */
+const OJS_FILE = /(\/article\/view\/\d+)\/\d+\/?$/;
 /** Viewers that show a PDF or Word file: opening them is opening the full text. */
 const FILE_VIEWER = /^(?:drive|docs)\.google\.com$|^view\.officeapps\.live\.com$/i;
 const LOGIN_PATH = /\/(?:login|signin|sign-in|sso|auth)(?:\/|$)/i;
 const BOT_CHECK =
   /cf-challenge|challenge-platform|<title>\s*(?:just a moment|attention required|ddos-guard|access denied|robot or human)|checking your browser|verify(?:ing)? (?:that )?you are (?:a )?human|enable javascript and cookies to continue/i;
+
+/** The page of the article where the address certainly belongs to one of its files. */
+export function articlePageUrl(address: string): string {
+  if (!URL.canParse(address)) return address;
+  const url = new URL(address);
+  const page = OJS_FILE.exec(url.pathname)?.[1];
+  if (page && url.search === '') {
+    return url.origin + url.pathname.slice(0, url.pathname.lastIndexOf(page)) + page;
+  }
+  if (
+    /(?:^|\.)cyberleninka\.ru$/.test(url.hostname) &&
+    /^\/article\/n\/[^/]+\/pdf\/?$/.test(url.pathname)
+  ) {
+    return url.origin + url.pathname.replace(/\/pdf\/?$/, '');
+  }
+  return address;
+}
 
 /** Whether an address is known to be a file, so that it is not requested at all. */
 export function isFileUrl(url: string): boolean {

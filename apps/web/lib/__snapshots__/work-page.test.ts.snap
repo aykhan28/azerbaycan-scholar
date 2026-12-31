@@ -1,0 +1,129 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`citation, Cyrillic authors > formats APA 1`] = `"Исаев, Дж. П., Джавадзаде, В. Н., & Метиева, А. Т. (2022). KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU. Elmi jurnal, (4), 67–72. https://doi.org/10.34921/amj.2022.4.011"`;
+
+exports[`citation, Cyrillic authors > formats BibTeX 1`] = `
+"@article{isaev2022,
+	author = {Исаев, Дж.П. and Джавадзаде, В.Н. and Метиева, А.Т.},
+	journal = {Elmi jurnal},
+	doi = {10.34921/amj.2022.4.011},
+	number = {4},
+	year = {2022},
+	month = {12},
+	pages = {67--72},
+	title = {{KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU}},
+}
+"
+`;
+
+exports[`citation, Cyrillic authors > formats Chicago 1`] = `"Исаев, Дж. П., В. Н. Джавадзаде, and А. Т. Метиева. 2022. “KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU.” Elmi jurnal, no. 4 (December): 67–72. https://doi.org/10.34921/amj.2022.4.011."`;
+
+exports[`citation, Cyrillic authors > formats GOST R 7.0.5 1`] = `"Исаев Дж. П., Джавадзаде В. Н., Метиева А. Т. KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU // Elmi jurnal. 2022. № 4. С. 67–72."`;
+
+exports[`citation, Cyrillic authors > formats Harvard 1`] = `"Исаев, Дж.П., Джавадзаде, В.Н. and Метиева, А.Т. (2022) “KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU,” Elmi jurnal, (4), pp. 67–72. Available at: https://doi.org/10.34921/amj.2022.4.011."`;
+
+exports[`citation, Cyrillic authors > formats MLA 1`] = `"Исаев, Дж. П., et al. “KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU.” Elmi jurnal, no. 4, Dec. 2022, pp. 67–72, https://doi.org/10.34921/amj.2022.4.011."`;
+
+exports[`citation, Cyrillic authors > formats RIS 1`] = `
+"TY  - JOUR
+AU  - Исаев, Дж.П.
+AU  - Джавадзаде, В.Н.
+AU  - Метиева, А.Т.
+DA  - 2022/12/15/
+PY  - 2022
+DO  - 10.34921/amj.2022.4.011
+ID  - isaev2022
+IS  - 4
+LA  - az
+SP  - 67
+EP  - 72
+T2  - Elmi jurnal
+TI  - KƏSKİN B-VİRUS HEPATİTİ ZAMANI PREMORBİD FON XƏSTƏLİKLƏRİNİN DÜYÜNLÜ POLİARTERİİTİN İNKİŞAFINDA ROLU
+ER  - 
+"
+`;
+
+exports[`citation, no authors > formats APA 1`] = `"AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU. (2023). Elmi jurnal, 5(10), 47–52. https://doi.org/10.36719/2706-6185/28/47-52"`;
+
+exports[`citation, no authors > formats BibTeX 1`] = `
+"@article{azerbaycan2023,
+	journal = {Elmi jurnal},
+	doi = {10.36719/2706-6185/28/47-52},
+	number = {10},
+	year = {2023},
+	month = {10},
+	pages = {47--52},
+	title = {{AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU}},
+	volume = {5},
+}
+"
+`;
+
+exports[`citation, no authors > formats Chicago 1`] = `"“AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU.” 2023. Elmi jurnal 5 (10): 47–52. https://doi.org/10.36719/2706-6185/28/47-52."`;
+
+exports[`citation, no authors > formats GOST R 7.0.5 1`] = `"AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU // Elmi jurnal. 2023. Т. 5. № 10. С. 47–52."`;
+
+exports[`citation, no authors > formats Harvard 1`] = `"Elmi jurnal (2023) “AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU,” 5(10), pp. 47–52. Available at: https://doi.org/10.36719/2706-6185/28/47-52."`;
+
+exports[`citation, no authors > formats MLA 1`] = `"“AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU.” Elmi jurnal, vol. 5, no. 10, Oct. 2023, pp. 47–52, https://doi.org/10.36719/2706-6185/28/47-52."`;
+
+exports[`citation, no authors > formats RIS 1`] = `
+"TY  - JOUR
+DA  - 2023/10/27/
+PY  - 2023
+DO  - 10.36719/2706-6185/28/47-52
+ID  - azerbaycan2023
+IS  - 10
+LA  - az
+SP  - 47
+EP  - 52
+T2  - Elmi jurnal
+TI  - AZƏRBAYCAN UŞAQ NƏSRİNİN İNKİŞAFINDA Ə.MƏMMƏDXANLININ VƏ M.RZAQULUZADƏNİN ROLU
+VL  - 5
+ER  - 
+"
+`;
+
+exports[`citation, translated title > formats APA 1`] = `"Əliyeva, O. Ə., & Əliyev, A. S. (2026). Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması. Elmi jurnal, 18(1), 61–66. https://doi.org/10.52171/herald.326"`;
+
+exports[`citation, translated title > formats BibTeX 1`] = `
+"@article{eliyeva2026,
+	author = {Əliyeva, O.Ə. and Əliyev, A.S.},
+	journal = {Elmi jurnal},
+	doi = {10.52171/herald.326},
+	number = {1},
+	year = {2026},
+	month = {4},
+	pages = {61--66},
+	title = {{Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması}},
+	volume = {18},
+}
+"
+`;
+
+exports[`citation, translated title > formats Chicago 1`] = `"Əliyeva, O. Ə., and A. S. Əliyev. 2026. “Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması.” Elmi jurnal 18 (1): 61–66. https://doi.org/10.52171/herald.326."`;
+
+exports[`citation, translated title > formats GOST R 7.0.5 1`] = `"Əliyeva O. Ə., Əliyev A. S. Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması // Elmi jurnal. 2026. Т. 18. № 1. С. 61–66."`;
+
+exports[`citation, translated title > formats Harvard 1`] = `"Əliyeva, O.Ə. and Əliyev, A.S. (2026) “Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması,” Elmi jurnal, 18(1), pp. 61–66. Available at: https://doi.org/10.52171/herald.326."`;
+
+exports[`citation, translated title > formats MLA 1`] = `"Əliyeva, O. Ə., and A. S. Əliyev. “Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması.” Elmi jurnal, vol. 18, no. 1, Apr. 2026, pp. 61–66, https://doi.org/10.52171/herald.326."`;
+
+exports[`citation, translated title > formats RIS 1`] = `
+"TY  - JOUR
+AU  - Əliyeva, O.Ə.
+AU  - Əliyev, A.S.
+DA  - 2026/4/14/
+PY  - 2026
+DO  - 10.52171/herald.326
+ID  - eliyeva2026
+IS  - 1
+LA  - az
+SP  - 61
+EP  - 66
+T2  - Elmi jurnal
+TI  - Qaz-kondensat yataqlarında məhsuldarlıq əmsalının dəyişməsi səmərəliliyinin artırılması
+VL  - 18
+ER  - 
+"
+`;

@@ -1,14 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { detectLanguage, type LanguageGuess } from '@azerbaycan-scholar/normalize';
+import {
+  detectLanguage,
+  detectTextLanguage,
+  type LanguageGuess,
+} from '@azerbaycan-scholar/normalize';
 import type { Store } from '@azerbaycan-scholar/store';
 import { readLandingRecords, siteOf, type LandingRecord } from './landing-records.ts';
 import { statedLanguage } from './landing-signals.ts';
+import { ORIGINAL_TITLE_EN } from './landing-groups.ts';
 import { parseLandingSites, type SiteDecision } from './landing-sites.ts';
 import { parseLanguageDecisions, type LanguageDecision } from './language-decisions.ts';
 import { mergeDuplicates, type MergedWork } from './merge-duplicates.ts';
 import { resolveLanguage, type LanguageVerdict } from './resolve-language.ts';
-import { readWorkMetadata } from './work-metadata.ts';
+import { readWorkMetadata, type HarvestedWork } from './work-metadata.ts';
 
 export const LANGUAGE_DECISIONS_CSV = join('data', 'decisions', 'language-review.csv');
 export const LANDING_SITES_CSV = join('data', 'decisions', 'landing-language-sites.csv');
@@ -31,6 +36,17 @@ export function readDecisions(): Decisions {
   };
 }
 
+/**
+ * This publisher registers an Azerbaijani title for English articles too, but states the English one
+ * as the original title. The maintainer decides these one by one.
+ */
+function hasEnglishOriginal({ doi, originalTitles }: HarvestedWork): boolean {
+  return (
+    (doi?.startsWith('10.36719/') ?? false) &&
+    originalTitles.some((title) => detectTextLanguage(title).language === 'en')
+  );
+}
+
 function decide(
   merged: MergedWork,
   landings: Map<string, LandingRecord>,
@@ -47,11 +63,15 @@ function decide(
     ({ signals, finalUrl }) =>
       signals && statedLanguage(signals) && sites.get(siteOf(finalUrl)) === 'trusted',
   );
-  const guess = detectLanguage({
+  const detected = detectLanguage({
     title: merged.work.title,
     abstract: members.find(({ abstract }) => abstract !== null)?.abstract ?? null,
     otherTitles: members.flatMap(({ otherTitles }) => otherTitles),
   });
+  const guess =
+    detected.language === 'az' && members.some(hasEnglishOriginal)
+      ? { ...detected, confidence: 0.5, reasons: [...detected.reasons, ORIGINAL_TITLE_EN] }
+      : detected;
   return {
     ...merged,
     ...resolveLanguage({ decision: [...made][0], guess, landing, sites }),

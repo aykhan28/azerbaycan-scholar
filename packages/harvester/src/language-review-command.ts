@@ -17,6 +17,7 @@ const GROUP_NAMES: Record<string, Group | null> = {
   'en-title': 'en title, az abstract',
   'az-second-title': 'en record, az second title',
   'ru-title': 'ru title, az abstract',
+  'original-title-en': 'az title, en original title',
   other: null,
 };
 const ABSTRACT_LENGTH = 1200;

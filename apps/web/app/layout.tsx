@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { messages } from '../lib/i18n.ts';
 import './globals.css';
@@ -11,7 +12,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="az">
-      <body>{children}</body>
+      <body>
+        <header>
+          <Link href="/">{messages.az.siteName}</Link>
+        </header>
+        {children}
+      </body>
     </html>
   );
 }

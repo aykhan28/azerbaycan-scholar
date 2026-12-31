@@ -12,6 +12,7 @@ export { normalizeDoi } from './doi.ts';
 export { isValidIssn } from './issn.ts';
 export { azLowerCase, fixMixedScript, toAscii } from './letters.ts';
 export { nameKey } from './name-key.ts';
+export { splitPersonName, type PersonName } from './person-name.ts';
 export { query, type QueryVariant } from './query.ts';
 export { slugify } from './slug.ts';
 export { titleKey } from './title-key.ts';

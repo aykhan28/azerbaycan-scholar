@@ -10,3 +10,9 @@ export function resolveBasePath(value: string | undefined): string {
   const path = value.trim().replace(/^\/+|\/+$/g, '');
   return path === '' ? '' : `/${path}`;
 }
+
+/** The full address of a page, for canonical links. */
+export function siteUrl(path: string): string {
+  const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN ?? 'https://aykhan28.github.io';
+  return origin + resolveBasePath(process.env.NEXT_PUBLIC_BASE_PATH) + path;
+}

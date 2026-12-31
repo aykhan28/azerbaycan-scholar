@@ -8,7 +8,7 @@ import {
 import type { LocalizedText, WorkAuthor, WorkInput } from '@azerbaycan-scholar/store';
 import { personKey, sharePeople, type HarvestedAuthor } from './authors.ts';
 import { isFileUrl } from './landing-page.ts';
-import type { MergedWork } from './merge-duplicates.ts';
+import { hasPlaceholderPages, type MergedWork } from './merge-duplicates.ts';
 import { doiUrl, type HarvestedWork } from './work-metadata.ts';
 
 export const HIDDEN_EMAIL = '[e-poçt gizlədildi]';
@@ -98,8 +98,9 @@ export function mergeAuthors(
     name,
     nameRaw: raw,
     nameSplit: split,
-    given,
-    family,
+    // Some records repeat the whole name in both fields.
+    given: given === family ? null : given,
+    family: given === family ? null : family,
     nameLatin: cyrillicToLatin(fixMixedScript(name)) || null,
     orcid,
     affiliationRaw: affiliation && hideEmails(affiliation),
@@ -163,7 +164,7 @@ export function buildWork(
     pubYear: work.pubYear,
     volume: first((member) => member.volume),
     issue: first((member) => member.issue),
-    pages: first((member) => member.pages),
+    pages: first((member) => (hasPlaceholderPages(member) ? null : member.pages)),
     articleNumber: first((member) => member.articleNumber),
     landingUrl: chooseLandingUrl(work),
     license: first((member) => member.license),

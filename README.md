@@ -6,8 +6,8 @@ An open-source, independent search engine for research written in Azerbaijani.
 
 [Azərbaycanca](#azərbaycanca)
 
-> **Status: work in progress.** The workspace and a placeholder home page exist.
-> Harvesting, search and article pages are not built yet.
+> **Status: work in progress.** Harvesting and article pages with citations work.
+> Search and journal pages are not built yet, and the site is not published.
 
 ## Purpose
 
@@ -38,6 +38,11 @@ pnpm --filter web dev       # development server
 pnpm --filter web build     # static export into apps/web/out
 pnpm --filter web preview   # serve apps/web/out locally
 ```
+
+Every indexed work gets a page at `/works/<id>/` and a small JSON file at `/works/<id>.json`.
+`pnpm --filter web check` verifies that no exported page links to or embeds a PDF.
+The harvested data is not in git, so CI builds the site from a few fixture works
+(`pnpm --filter web fixtures`, only for an empty data store).
 
 The site opens at <http://localhost:3000/azerbaycan-scholar/>. The base path comes
 from `NEXT_PUBLIC_BASE_PATH` (default `/azerbaycan-scholar`). Set it to an empty
@@ -130,4 +135,5 @@ Sayt <http://localhost:3000/azerbaycan-scholar/> ünvanında açılır.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The citation styles in `apps/web/csl/` are CC BY-SA 3.0, see
+[apps/web/csl/README.md](apps/web/csl/README.md).
