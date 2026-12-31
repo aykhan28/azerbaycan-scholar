@@ -1,3 +1,5 @@
+import { fixMixedScript } from './letters.ts';
+
 // Letters that Unicode decomposition does not reduce to ASCII. Cyrillic covers Russian and
 // the Azerbaijani letters, for journal names that exist only in that script.
 const ASCII: Record<string, string> = {
@@ -48,8 +50,7 @@ const ASCII: Record<string, string> = {
 
 /** Lowercase ASCII words joined by hyphens: `Elmi əsərlər` becomes `elmi-eserler`. */
 export function slugify(text: string): string {
-  return text
-    .normalize('NFC')
+  return fixMixedScript(text)
     .toLowerCase()
     .replace(/./gu, (letter) => ASCII[letter] ?? letter)
     .normalize('NFKD')

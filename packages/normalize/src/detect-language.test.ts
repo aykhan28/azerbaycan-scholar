@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIDENT, detectLanguage, detectTextLanguage } from './detect-language.ts';
+import { labelledWorks } from './fixtures.ts';
+
+const known = labelledWorks.filter((work) => work.language !== 'unclear');
+
+describe('detectLanguage on real works', () => {
+  it.each(['development', 'check'] as const)('is right on at least 95%% of the %s set', (set) => {
+    const works = known.filter((work) => work.set === set);
+    const wrong = works.filter((work) => {
+      const expected = work.language === 'other' ? null : work.language;
+      return detectLanguage(work).language !== expected;
+    });
+    expect(wrong.length / works.length).toBeLessThanOrEqual(0.05);
+  });
+
+  it('is never confident and wrong about Azerbaijani', () => {
+    const wrong = known.filter((work) => {
+      const guess = detectLanguage(work);
+      return (
+        guess.confidence >= CONFIDENT && (guess.language === 'az') !== (work.language === 'az')
+      );
+    });
+    expect(wrong.map((work) => work.title)).toEqual([]);
+  });
+
+  it('leaves works it cannot place to a person', () => {
+    const unclear = labelledWorks.filter((work) => work.language === 'unclear');
+    expect(unclear.length).toBeGreaterThan(5);
+    for (const work of unclear) expect(detectLanguage(work).confidence).toBeLessThan(CONFIDENT);
+  });
+});
+
+describe('detectLanguage', () => {
+  it.each([
+    // Book titles in the 1958–1991 alphabet; the APIs returned no works written in it.
+    ['Азәрбајҹан Совет Енсиклопедијасы', 'az'],
+    ['Азәрбајҹан дилинин изаһлы лүғәти', 'az'],
+    ['Азәрбајҹан әдәбијјаты тарихи', 'az'],
+    ['История азербайджанской литературы', 'ru'],
+    ['Kompüter şəbəkələri', 'az'],
+    ['Dövlәt sektoru müәssisәlәri', 'az'],
+    ['Türk dili üzerine bir araştırma', 'tr'],
+    ['A history of the Azerbaijani language', 'en'],
+  ])('detects %s as %s from the title alone', (title, language) => {
+    const guess = detectLanguage({ title, abstract: null });
+    expect(guess.language).toBe(language);
+    expect(guess.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+  });
+
+  it('takes the title over a translated abstract', () => {
+    const abstract = 'The article deals with the history of the literary language.';
+    const guess = detectLanguage({ title: 'Ədəbi dilin tarixi', abstract });
+    expect(guess.language).toBe('az');
+    expect(guess.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+    expect(guess.reasons.at(-1)).toBe('az title with a translated en abstract');
+  });
+
+  it('is unsure about a Russian title with an Azerbaijani abstract', () => {
+    const guess = detectLanguage({
+      title: 'Особенности развития литературного языка',
+      abstract: 'Məqalədə ədəbi dilin inkişaf xüsusiyyətləri araşdırılır.',
+    });
+    expect(guess).toMatchObject({ language: 'ru', confidence: 0.5 });
+  });
+
+  it.each([null, '', '12345', 'فضائل الشهور'])('knows nothing about %j', (title) => {
+    expect(detectLanguage({ title, abstract: null })).toMatchObject({
+      language: null,
+      confidence: 0,
+    });
+  });
+
+  it('does not take Kazakh for Azerbaijani', () => {
+    expect(detectTextLanguage('Қазақ әдебиетінің тарихы және өнері').language).toBeNull();
+  });
+});

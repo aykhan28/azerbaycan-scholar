@@ -1,0 +1,146 @@
+{
+  "crossref": [
+    {
+      "id": "https://doi.org/10.36719/aem/2007-2020/55/55-58",
+      "title": "AZƏRBAYCAN ƏDƏBİYYATI HALLEY KOMETİ HAQQINDA",
+      "abstract": "<jats:p>Key words: comets, “Molla Nasruddin” magazine, Huseyn Javid</jats:p>",
+      "issued": {
+        "date-parts": [[2020, 7, 5]]
+      },
+      "published-print": {
+        "date-parts": [[2020, 7, 5]]
+      },
+      "published-online": {
+        "date-parts": [[2020, 7, 9]]
+      },
+      "author": [
+        {
+          "name": "Şamaxı Astrofizika Rəsədxanası",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Bahram",
+          "family": "Andalib Guluzade",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "given": "Gulgaz",
+          "family": "Sabir Salmanova",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        },
+        {
+          "name": "Bakı Slavyan Universiteti",
+          "sequence": "additional",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "https://doi.org/10.36719/2663-4619/122/60-63",
+      "title": "Təhsil müəssisələrinin inkişafına təsir edən strateji qərarların təhlili",
+      "abstract": "<jats:p>Təhsil müəssisələrinin inkişafı strateji qərarların düzgün planlaşdırılması və həyata keçirilməsindən birbaşa asılıdır. Strateji qərarlar universitetlərin və ali məktəblərin uzunmüddətli hədəflərinin müəyyənləşdirilməsi, resursların səmərəli istifadəsi və keyfiyyətli təhsilin təmin olunması üçün əsas rol oynayır. Bu qərarların effektivliyi idarəetmə strukturlarının güclü olması, rəhbərlik siyasətinin düzgün formalaşdırılması və innovativ yanaşmaların tətbiqi ilə artırıla bilər. Təhlil göstərir ki, strateji qərarlar yalnız akademik və idarəetmə performansına deyil, həm də universitetlərin nüfuzuna, tələbə məmnuniyyətinə və cəmiyyətlə əlaqələrinə əhəmiyyətli təsir göstərir. Bu baxımdan, ali təhsil müəssisələrində strateji qərarların hazırlanması və icrası peşəkar yanaşma və geniş elmi əsas tələb edir.</jats:p>",
+      "issued": {
+        "date-parts": [[2025, 10, 22]]
+      },
+      "published-print": {
+        "date-parts": [[2025, 10, 22]]
+      },
+      "published-online": {
+        "date-parts": [[2025, 10, 22]]
+      },
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0009-0008-0132-1099",
+          "authenticated-orcid": false,
+          "given": "Cavid",
+          "family": "Vəliyev",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "https://doi.org/10.69682/arti.2025.92(2).43-52",
+      "title": "ORGANIZATION OF INTERNATIONAL DOUBLE DIPLOMA PROGRAMS",
+      "abstract": "<jats:p>In the modern era, universities are expanding international partnerships, encouraging the mobility of students and faculty, and enhancing the international recognition of curricula to differentiate themselves in the global competitive environment. Dual degree programs (DDPs) contribute to achieving these goals by providing students with the opportunity to gain experience in different educational systems, build professional networks, and increase job opportunities. These programs also facilitate the efficient sharing of financial, marketing, and research resources among universities. The article presents the “WHEEL” framework for the design and management of DDPs. This framework encompasses key areas such as international cooperation, program design, exchange of experiences, curriculum enhancement, and network expansion. The “WHEEL” framework ensures effective management at all stages, from selecting partners to quality assurance and program completion requirements. The article also highlights challenges faced by DDPs, such as cultural mismatches, differences between educational systems, and uncertainty in administrative responsibilities. To address these issues, clear communication between partners, improvement of student support services, and continuous monitoring of quality assurance processes are recommended.</jats:p>",
+      "issued": {
+        "date-parts": [[2025, 5, 2]]
+      },
+      "published-online": {
+        "date-parts": [[2025, 5, 2]]
+      },
+      "author": [
+        {
+          "ORCID": "https://orcid.org/0009-0005-2718-529X",
+          "authenticated-orcid": false,
+          "given": "Vaqif",
+          "family": "Fətullayev",
+          "sequence": "first",
+          "affiliation": [],
+          "role": [
+            {
+              "role": "author",
+              "vocabulary": "crossref"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "openalex": {
+    "id": "https://openalex.org/W3134670948",
+    "doi": "https://doi.org/10.36719/aem/2007-2020/55/42-46",
+    "title": "XƏTAİ İRSİ: DÖVLƏTÇİLİK İŞİNİN TARİXİ ƏSASLARI",
+    "abstract_inverted_index": {
+      "Key": [0],
+      "words:": [1],
+      "shah,": [2],
+      "Khatai,": [3],
+      "state,": [4],
+      "statehood,": [5],
+      "Safavid,": [6],
+      "country,": [7],
+      "society,": [8],
+      "personality,": [9],
+      "defeat,": [10],
+      "dynasty,": [11],
+      "sword,": [12],
+      "history,": [13],
+      "victory,": [14],
+      "word-poem": [15]
+    }
+  }
+}

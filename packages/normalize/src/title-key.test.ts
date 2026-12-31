@@ -19,4 +19,8 @@ describe('titleKey', () => {
   it('keeps Cyrillic letters', () => {
     expect(titleKey('Азәрбајҹан Дили')).toBe('азәрбајҹан дили');
   });
+
+  it('ignores Cyrillic letters mixed into a Latin title', () => {
+    expect(titleKey('Dövlәt sektoru')).toBe(titleKey('Dövlət sektoru'));
+  });
 });

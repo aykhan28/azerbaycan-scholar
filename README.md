@@ -65,15 +65,15 @@ pnpm test
 
 ## Repository layout
 
-| Path                 | Contents                                         |
-| -------------------- | ------------------------------------------------ |
-| `apps/web`           | Next.js site, exported as static files           |
-| `packages/store`     | SQLite data store: schema and queries            |
-| `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)    |
-| `packages/normalize` | Text normalization, language detection (planned) |
-| `data/sources.csv`   | Journals to index, with stable ids               |
-| `data/inventory`     | Original journal inventory                       |
-| `data/decisions`     | Manual language and takedown decisions           |
+| Path                 | Contents                                       |
+| -------------------- | ---------------------------------------------- |
+| `apps/web`           | Next.js site, exported as static files         |
+| `packages/store`     | SQLite data store: schema and queries          |
+| `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)  |
+| `packages/normalize` | Name keys, transliteration, language detection |
+| `data/sources.csv`   | Journals to index, with stable ids             |
+| `data/inventory`     | Original journal inventory                     |
+| `data/decisions`     | Manual language and takedown decisions         |
 
 ## Azərbaycanca
 

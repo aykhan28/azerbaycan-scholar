@@ -1,5 +1,24 @@
 // Pure text functions shared by Node and the browser; no Node-only APIs.
+export { invertedIndexToText, jatsToText } from './abstract.ts';
+export { parseDateParts, type PartialDate } from './date-parts.ts';
+export {
+  CONFIDENT,
+  detectLanguage,
+  detectTextLanguage,
+  type Language,
+  type LanguageGuess,
+} from './detect-language.ts';
 export { normalizeDoi } from './doi.ts';
 export { isValidIssn } from './issn.ts';
+export { azLowerCase, fixMixedScript, toAscii } from './letters.ts';
+export { nameKey } from './name-key.ts';
+export { query, type QueryVariant } from './query.ts';
 export { slugify } from './slug.ts';
 export { titleKey } from './title-key.ts';
+export {
+  azCyrillicToLatin,
+  azLatinToCyrillic,
+  cyrillicToLatin,
+  hasAzCyrillicLetters,
+  russianToLatin,
+} from './transliterate.ts';

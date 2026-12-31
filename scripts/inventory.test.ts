@@ -302,14 +302,18 @@ describe('the real inventory', () => {
   it('keeps the decisions about "Xəbərlər məcmuəsi" after the second run', () => {
     const { sources, issues } = buildSources(sheets, first, overrides);
     const byIssn = (issn: string) => sources.find((source) => source.issns.includes(issn));
-    const aak = { aakRecognized: true, aakFields: ['Texnika elmləri', 'Fəlsəfə', 'Tarix'] };
     expect(byIssn('3006-1342')).toMatchObject({
-      ...aak,
+      id: 'xeberler-mecmuesi-humanitar',
+      publisher: 'AMEA',
+      aakRecognized: true,
+      aakFields: ['Fəlsəfə', 'Tarix'],
       nameLatin: 'Xəbərlər məcmuəsi. İctimai və humanitar elmlər seriyası',
-      notes: 'Series: İctimai və humanitar elmlər',
+      notes: expect.stringContaining('publisher corrected from Crossref'),
     });
     expect(byIssn('3006-1318')).toMatchObject({
-      ...aak,
+      id: 'xeberler-mecmuesi-texnika',
+      aakRecognized: true,
+      aakFields: ['Texnika elmləri'],
       nameLatin: 'Xəbərlər məcmuəsi. Təbiət və texnika elmləri seriyası',
       notes: 'Series: Təbiət və texnika elmləri',
     });
