@@ -52,6 +52,9 @@ pnpm harvest sources:sync   # load data/sources.csv into the data store
 pnpm sources:build          # rebuild the CSV from the inventory, keeping existing ids
 ```
 
+Manual corrections go into `data/sources.overrides.csv` (`id,field,value`);
+`sources:build` applies them last.
+
 Checks:
 
 ```bash

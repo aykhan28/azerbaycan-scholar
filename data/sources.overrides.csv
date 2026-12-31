@@ -1,0 +1,20 @@
+id,field,value
+elmi-eserler,id,elmi-eserler-arti
+elmi-eserler-2,id,elmi-eserler-aztu
+elmi-eserler-3,id,elmi-eserler-ndu
+elmi-eserler-4,id,elmi-eserler-amea
+elmi-eserler-5,id,elmi-eserler-bqu
+elmi-xeberler,id,elmi-xeberler-gdu
+xeberler-mecmuesi-2,id,xeberler-mecmuesi-ictimai-ve-humanitar-elmler-seriyasi
+xeberler-mecmuesi-3,id,xeberler-mecmuesi-tebiet-ve-texnika-elmleri-seriyasi
+xeberler-mecmuesi-ictimai-ve-humanitar-elmler-seriyasi,name_latin,Xəbərlər məcmuəsi. İctimai və humanitar elmlər seriyası
+xeberler-mecmuesi-ictimai-ve-humanitar-elmler-seriyasi,aak_recognized,true
+xeberler-mecmuesi-ictimai-ve-humanitar-elmler-seriyasi,aak_fields,Texnika elmləri; Fəlsəfə; Tarix
+xeberler-mecmuesi-ictimai-ve-humanitar-elmler-seriyasi,notes,Series: İctimai və humanitar elmlər
+xeberler-mecmuesi-tebiet-ve-texnika-elmleri-seriyasi,name_latin,Xəbərlər məcmuəsi. Təbiət və texnika elmləri seriyası
+xeberler-mecmuesi-tebiet-ve-texnika-elmleri-seriyasi,aak_recognized,true
+xeberler-mecmuesi-tebiet-ve-texnika-elmleri-seriyasi,aak_fields,Texnika elmləri; Fəlsəfə; Tarix
+xeberler-mecmuesi-tebiet-ve-texnika-elmleri-seriyasi,notes,Series: Təbiət və texnika elmləri
+xeberler-mecmuesi,active,false
+xeberler-mecmuesi,notes,AAK listing of the two series above
+turan-sam,openalex_source_id,S4306533428

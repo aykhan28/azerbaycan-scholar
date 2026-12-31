@@ -22,7 +22,8 @@ export interface Source {
   oaiEndpoint: string | null;
   aakRecognized: boolean;
   aakFields: string[];
-  harvestMethod: 'openalex_crossref' | 'oai_pmh' | 'manual';
+  /** `openalex`: in OpenAlex without DOIs, so Crossref is skipped. */
+  harvestMethod: 'openalex_crossref' | 'openalex' | 'oai_pmh' | 'manual';
   active: boolean;
   lastHarvestedAt: string | null;
   notes: string | null;

@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import {
+  parseSourceOverrides,
+  type SourceOverride,
+} from '../packages/harvester/src/source-overrides.ts';
 import { formatSourcesCsv, parseSourcesCsv } from '../packages/harvester/src/sources-csv.ts';
 import type { SourceInput } from '../packages/store/src/index.ts';
 import { buildSources, type Cell, type Sheet } from './inventory.ts';
@@ -155,7 +161,7 @@ describe('buildSources', () => {
         Platform: 'WordPress',
         'Crossref DOI öneki': 'DOI var (önek doğrulanmadı)',
         'AAK tanıyor mu': 'Bəlkə',
-        'Toplama yöntemi (öneri)': 'OpenAlex üzerinden kısmi',
+        'Toplama yöntemi (öneri)': 'RSS',
         Not: 'başqa qeyd',
       }),
     );
@@ -194,6 +200,57 @@ describe('buildSources', () => {
     expect(types).toEqual(['shared_issn', 'shared_issn']);
   });
 
+  it('maps journals OpenAlex has without DOIs and reports a missing ISSN', () => {
+    const partial = { 'Toplama yöntemi (öneri)': 'OpenAlex üzerinden kısmi' };
+    const { sources, issues } = buildSources(
+      az(
+        row({ ...partial, 'Ad (orijinal)': 'A', 'ISSN / eISSN': '3006-1342' }),
+        row({ ...partial, 'Ad (orijinal)': 'B' }),
+      ),
+      [],
+    );
+    expect(sources.map((source) => source.harvestMethod)).toEqual(['openalex', 'openalex']);
+    expect(issues).toMatchObject([{ type: 'missing_issn', id: 'b' }]);
+  });
+
+  describe('overrides', () => {
+    const journal = { 'Ad (orijinal)': 'Elmi əsərlər', 'Yayıncı / kurum': 'NDU' };
+    const sheets = az(row(journal));
+
+    it('renames once and does not give the old id to a new journal', () => {
+      const overrides: SourceOverride[] = [
+        { id: 'elmi-eserler', field: 'id', value: 'elmi-eserler-ndu' },
+      ];
+      const first = buildSources(sheets, [], overrides).sources;
+      expect(ids(first)).toEqual(['elmi-eserler-ndu']);
+      const more = az(row({ ...journal, 'Yayıncı / kurum': 'BDU' }), row(journal));
+      expect(ids(buildSources(more, first, overrides).sources)).toEqual([
+        'elmi-eserler-2',
+        'elmi-eserler-ndu',
+      ]);
+    });
+
+    it('keeps the id when the name of a journal without ISSN is overridden', () => {
+      const overrides: SourceOverride[] = [
+        { id: 'elmi-eserler', field: 'name_original', value: 'Düzgün ad' },
+        { id: 'elmi-eserler', field: 'publisher', value: 'Naxçıvan Dövlət Universiteti' },
+      ];
+      const first = buildSources(sheets, [], overrides);
+      expect(first.sources).toMatchObject([{ id: 'elmi-eserler', nameOriginal: 'Düzgün ad' }]);
+      expect(buildSources(sheets, first.sources, overrides)).toEqual(first);
+    });
+
+    it('fails for an unknown source and for two sources with one id', () => {
+      expect(() => buildSources(sheets, [], [{ id: 'x', field: 'notes', value: 'y' }])).toThrow(
+        'unknown source "x"',
+      );
+      const two = az(row(journal), row({ ...journal, 'Ad (orijinal)': 'Dil' }));
+      expect(() =>
+        buildSources(two, [], [{ id: 'elmi-eserler', field: 'id', value: 'dil' }]),
+      ).toThrow('two sources one id');
+    });
+  });
+
   it('fails when a column is missing', () => {
     expect(() => buildSources([{ name: 'X', country: 'AZ', rows: [['Ad']] }], [])).toThrow(
       'has no column "Ad (orijinal)"',
@@ -204,10 +261,12 @@ describe('buildSources', () => {
 describe('the real inventory', () => {
   let sheets: Sheet[];
   let first: SourceInput[];
+  const data = join(import.meta.dirname, '../data');
+  const overrides = parseSourceOverrides(readFileSync(join(data, 'sources.overrides.csv'), 'utf8'));
 
   beforeAll(async () => {
     sheets = await readInventory();
-    first = buildSources(sheets, []).sources;
+    first = buildSources(sheets, [], overrides).sources;
   });
 
   it('gives 258 + 26 sources, 191 of them for OpenAlex and Crossref with an ISSN', () => {
@@ -223,7 +282,7 @@ describe('the real inventory', () => {
     const csv = formatSourcesCsv(first);
     const existing = parseSourcesCsv(csv);
     expect(existing).toEqual(first);
-    expect(formatSourcesCsv(buildSources(sheets, existing).sources)).toBe(csv);
+    expect(formatSourcesCsv(buildSources(sheets, existing, overrides).sources)).toBe(csv);
   });
 
   it('keeps every id when the sheet order is reversed', () => {
@@ -233,14 +292,43 @@ describe('the real inventory', () => {
     });
     const byName = (sources: SourceInput[]) =>
       sources.map((source) => `${source.id} ${source.nameOriginal} ${source.publisher}`).sort();
-    expect(byName(buildSources(reversed, first).sources)).toEqual(byName(first));
+    expect(byName(buildSources(reversed, first, overrides).sources)).toEqual(byName(first));
   });
 
-  it('flags the two "Xəbərlər məcmuəsi." rows and keeps both', () => {
-    const rows = first.filter((source) =>
-      source.issns.some((issn) => ['3006-1342', '3006-1318'].includes(issn)),
-    );
-    expect(rows).toHaveLength(2);
-    for (const source of rows) expect(source.notes).toContain('Possible duplicate');
+  it('has 13 journals for OpenAlex only', () => {
+    expect(first.filter((source) => source.harvestMethod === 'openalex')).toHaveLength(13);
+  });
+
+  it('keeps the decisions about "Xəbərlər məcmuəsi" after the second run', () => {
+    const { sources, issues } = buildSources(sheets, first, overrides);
+    const byIssn = (issn: string) => sources.find((source) => source.issns.includes(issn));
+    const aak = { aakRecognized: true, aakFields: ['Texnika elmləri', 'Fəlsəfə', 'Tarix'] };
+    expect(byIssn('3006-1342')).toMatchObject({
+      ...aak,
+      nameLatin: 'Xəbərlər məcmuəsi. İctimai və humanitar elmlər seriyası',
+      notes: 'Series: İctimai və humanitar elmlər',
+    });
+    expect(byIssn('3006-1318')).toMatchObject({
+      ...aak,
+      nameLatin: 'Xəbərlər məcmuəsi. Təbiət və texnika elmləri seriyası',
+      notes: 'Series: Təbiət və texnika elmləri',
+    });
+    expect(sources.find((source) => source.id === 'xeberler-mecmuesi')).toMatchObject({
+      active: false,
+      notes: 'AAK listing of the two series above',
+    });
+    expect(issues.filter((issue) => issue.type === 'possible_duplicate')).toEqual([]);
+  });
+
+  it('has the new ids in place of the numbered ones', () => {
+    const renames = overrides.filter((override) => override.field === 'id');
+    expect(renames).toHaveLength(8);
+    expect(ids(first)).toEqual(expect.arrayContaining(renames.map(({ value }) => value)));
+    expect(ids(first).filter((id) => renames.some((rename) => rename.id === id))).toEqual([]);
+  });
+
+  it('matches the committed sources.csv ids', () => {
+    const committed = parseSourcesCsv(readFileSync(join(data, 'sources.csv'), 'utf8'));
+    expect(ids(committed)).toEqual(expect.arrayContaining(ids(first)));
   });
 });

@@ -44,12 +44,73 @@ const rowSchema = z.strictObject({
   oai_endpoint: optionalText.pipe(z.url({ protocol: /^https?$/ }).nullable()),
   aak_recognized: boolean,
   aak_fields: list,
-  harvest_method: z.enum(['openalex_crossref', 'oai_pmh', 'manual']),
+  harvest_method: z.enum(['openalex_crossref', 'openalex', 'oai_pmh', 'manual']),
   active: boolean,
   notes: optionalText,
 });
 
-type SourceCsvRow = Record<keyof z.input<typeof rowSchema>, string>;
+type SourceCsvColumn = keyof z.input<typeof rowSchema>;
+type SourceCsvRow = Record<SourceCsvColumn, string>;
+
+export const SOURCE_CSV_COLUMNS = Object.keys(rowSchema.shape) as SourceCsvColumn[];
+
+function fromRow(row: z.output<typeof rowSchema>): SourceInput {
+  return {
+    id: row.id,
+    type: row.type,
+    nameOriginal: row.name_original,
+    nameLatin: row.name_latin,
+    publisher: row.publisher,
+    country: row.country,
+    issns: row.issns,
+    doiPrefix: row.doi_prefix,
+    openalexSourceId: row.openalex_source_id,
+    homepageUrl: row.homepage_url,
+    platform: row.platform,
+    oaiEndpoint: row.oai_endpoint,
+    aakRecognized: row.aak_recognized,
+    aakFields: row.aak_fields,
+    harvestMethod: row.harvest_method,
+    active: row.active,
+    notes: row.notes,
+  };
+}
+
+function toRow(source: SourceInput): SourceCsvRow {
+  return {
+    id: source.id,
+    type: source.type,
+    name_original: source.nameOriginal,
+    name_latin: source.nameLatin ?? '',
+    publisher: source.publisher ?? '',
+    country: source.country ?? '',
+    issns: source.issns.join(LIST_SEPARATOR),
+    doi_prefix: source.doiPrefix ?? '',
+    openalex_source_id: source.openalexSourceId ?? '',
+    homepage_url: source.homepageUrl ?? '',
+    platform: source.platform,
+    oai_endpoint: source.oaiEndpoint ?? '',
+    aak_recognized: String(source.aakRecognized),
+    aak_fields: source.aakFields.join(LIST_SEPARATOR),
+    harvest_method: source.harvestMethod,
+    active: String(source.active),
+    notes: source.notes ?? '',
+  };
+}
+
+/** Sets one field from its CSV text; an empty text clears it. Throws when it is not valid. */
+export function overrideSourceField(
+  source: SourceInput,
+  column: SourceCsvColumn,
+  value: string,
+): SourceInput {
+  const result = rowSchema.safeParse({ ...toRow(source), [column]: value });
+  if (!result.success) {
+    const reasons = result.error.issues.map((issue) => issue.message).join(', ');
+    throw new Error(`Invalid override ${source.id}, ${column} = "${value}": ${reasons}`);
+  }
+  return fromRow(result.data);
+}
 
 /** Parses data/sources.csv. Throws with the line and column of every invalid value. */
 export function parseSourcesCsv(csv: string): SourceInput[] {
@@ -77,25 +138,7 @@ export function parseSourcesCsv(csv: string): SourceInput[] {
       problems.push(`line ${info.lines}, id: "${row.id}" is already used on line ${firstLine}`);
     }
     lineOfId.set(row.id, info.lines);
-    sources.push({
-      id: row.id,
-      type: row.type,
-      nameOriginal: row.name_original,
-      nameLatin: row.name_latin,
-      publisher: row.publisher,
-      country: row.country,
-      issns: row.issns,
-      doiPrefix: row.doi_prefix,
-      openalexSourceId: row.openalex_source_id,
-      homepageUrl: row.homepage_url,
-      platform: row.platform,
-      oaiEndpoint: row.oai_endpoint,
-      aakRecognized: row.aak_recognized,
-      aakFields: row.aak_fields,
-      harvestMethod: row.harvest_method,
-      active: row.active,
-      notes: row.notes,
-    });
+    sources.push(fromRow(row));
   }
 
   if (problems.length > 0) throw new Error(`Invalid sources CSV:\n${problems.join('\n')}`);
@@ -103,24 +146,5 @@ export function parseSourcesCsv(csv: string): SourceInput[] {
 }
 
 export function formatSourcesCsv(sources: SourceInput[]): string {
-  const rows = sources.map((source): SourceCsvRow => ({
-    id: source.id,
-    type: source.type,
-    name_original: source.nameOriginal,
-    name_latin: source.nameLatin ?? '',
-    publisher: source.publisher ?? '',
-    country: source.country ?? '',
-    issns: source.issns.join(LIST_SEPARATOR),
-    doi_prefix: source.doiPrefix ?? '',
-    openalex_source_id: source.openalexSourceId ?? '',
-    homepage_url: source.homepageUrl ?? '',
-    platform: source.platform,
-    oai_endpoint: source.oaiEndpoint ?? '',
-    aak_recognized: String(source.aakRecognized),
-    aak_fields: source.aakFields.join(LIST_SEPARATOR),
-    harvest_method: source.harvestMethod,
-    active: String(source.active),
-    notes: source.notes ?? '',
-  }));
-  return stringify(rows, { header: true, columns: Object.keys(rowSchema.shape) });
+  return stringify(sources.map(toRow), { header: true, columns: SOURCE_CSV_COLUMNS });
 }

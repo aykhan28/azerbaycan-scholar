@@ -1,3 +1,8 @@
+import { isDeepStrictEqual } from 'node:util';
+import {
+  applyFieldOverrides,
+  type SourceOverride,
+} from '../packages/harvester/src/source-overrides.ts';
 import { isValidIssn, slugify, titleKey } from '../packages/normalize/src/index.ts';
 import type { SourceInput } from '../packages/store/src/index.ts';
 
@@ -13,6 +18,7 @@ export interface Sheet {
 
 export type IssueType =
   | 'invalid_issn'
+  | 'missing_issn'
   | 'shared_issn'
   | 'possible_duplicate'
   | 'repeated_name'
@@ -52,6 +58,7 @@ const COLUMNS = {
 
 const HARVEST_METHODS = new Map<string, SourceInput['harvestMethod']>([
   ['Otomatik (Crossref/OpenAlex)', 'openalex_crossref'],
+  ['OpenAlex üzerinden kısmi', 'openalex'],
   ['Otomatik olabilir (OAI-PMH)', 'oai_pmh'],
   ['Kazıma / manuel', 'manual'],
 ]);
@@ -119,6 +126,10 @@ function toDraft(sheet: Sheet, location: string, fields: Record<Field, string>):
     harvestMethod = 'manual';
     issues.push({ type: 'unmapped_harvest_method', detail: fields.harvestMethod });
     notes.push(`Inventory harvest method: ${fields.harvestMethod}`);
+  }
+
+  if (harvestMethod.startsWith('openalex') && issns.length === 0) {
+    issues.push({ type: 'missing_issn', detail: 'OpenAlex sources are looked up by ISSN' });
   }
 
   let platform = PLATFORMS.get(fields.platform);
@@ -216,11 +227,23 @@ function flagRepeats(drafts: Draft[]): void {
   }
 }
 
+/** Adds the values that sources.csv owns and the inventory does not have. */
+function withCsvValues(source: Omit<SourceInput, 'id'>, row: SourceInput): SourceInput {
+  const { id, openalexSourceId, oaiEndpoint, active } = row;
+  return { ...source, id, openalexSourceId, oaiEndpoint, active };
+}
+
 /**
  * Finds the existing CSV row of each draft: by ISSN, or by name and publisher when at least
  * one side has no ISSN. A key that fits several rows is not used.
+ * A row that still has no match may have an overridden name or publisher, so it is also compared
+ * with what each remaining draft gives once the overrides are applied.
  */
-function matchExisting(drafts: Draft[], existing: SourceInput[]): Map<Draft, SourceInput> {
+function matchExisting(
+  drafts: Draft[],
+  existing: SourceInput[],
+  overrides: SourceOverride[],
+): Map<Draft, SourceInput> {
   const matches = new Map<Draft, SourceInput>();
   const free = new Set(existing);
 
@@ -245,6 +268,17 @@ function matchExisting(drafts: Draft[], existing: SourceInput[]): Map<Draft, Sou
     if (!draft || !match || otherDrafts.length > 0 || otherRows.length > 0) continue;
     if (draft.source.issns.length > 0 && match.issns.length > 0) continue;
     matches.set(draft, match);
+    free.delete(match);
+  }
+
+  for (const row of free) {
+    const candidates = drafts.filter(
+      (draft) =>
+        !matches.has(draft) &&
+        isDeepStrictEqual(applyFieldOverrides(withCsvValues(draft.source, row), overrides), row),
+    );
+    const [match] = candidates;
+    if (match && candidates.length === 1) matches.set(match, row);
   }
   return matches;
 }
@@ -253,18 +287,28 @@ function matchExisting(drafts: Draft[], existing: SourceInput[]): Map<Draft, Sou
  * Turns the inventory sheets into sources. `existing` is the current sources.csv: it owns the
  * ids, the OpenAlex ids, the OAI endpoints and the active flags; everything else comes from the
  * inventory. Rows of `existing` that the inventory does not have are kept at the end.
+ * `overrides` are applied last and win over both.
  */
 export function buildSources(
   sheets: Sheet[],
   existing: SourceInput[],
+  overrides: SourceOverride[] = [],
 ): { sources: SourceInput[]; issues: Issue[] } {
   const drafts = sheets.flatMap((sheet) =>
     readRows(sheet).map(({ location, fields }) => toDraft(sheet, location, fields)),
   );
   flagRepeats(drafts);
+  const matches = matchExisting(drafts, existing, overrides);
 
-  const matches = matchExisting(drafts, existing);
-  const usedIds = new Set(existing.map((row) => row.id));
+  // A rename that is already done stays done, and its old id is not given to another journal.
+  const existingIds = new Set(existing.map((row) => row.id));
+  const renames = overrides.filter(({ field }) => field === 'id');
+  const pendingRenames = new Map(
+    renames.filter(({ value }) => !existingIds.has(value)).map(({ id, value }) => [id, value]),
+  );
+  const usedIds = new Set(existingIds);
+  for (const { id } of renames) if (!pendingRenames.has(id)) usedIds.add(id);
+
   const newId = (source: Omit<SourceInput, 'id'>): string => {
     const base = slugify(source.nameLatin ?? source.nameOriginal);
     if (base === '') throw new Error(`Cannot make an id from "${source.nameOriginal}"`);
@@ -273,34 +317,44 @@ export function buildSources(
     usedIds.add(id);
     return id;
   };
+  const finish = (source: SourceInput): SourceInput =>
+    applyFieldOverrides({ ...source, id: pendingRenames.get(source.id) ?? source.id }, overrides);
 
   const issues: Issue[] = [];
   const sources = drafts.map((draft): SourceInput => {
     const match = matches.get(draft);
-    const id = match?.id ?? newId(draft.source);
+    const source = finish(
+      match ? withCsvValues(draft.source, match) : { id: newId(draft.source), ...draft.source },
+    );
+    const { id, nameOriginal: name } = source;
+    const hasReviewedNote = overrides.some((entry) => entry.id === id && entry.field === 'notes');
     for (const issue of draft.issues) {
-      issues.push({ ...issue, location: draft.location, id, name: draft.source.nameOriginal });
+      if (issue.type === 'possible_duplicate' && hasReviewedNote) continue;
+      if (issue.type === 'missing_issn' && source.openalexSourceId !== null) continue;
+      issues.push({ ...issue, location: draft.location, id, name });
     }
-    return {
-      id,
-      ...draft.source,
-      openalexSourceId: match?.openalexSourceId ?? null,
-      oaiEndpoint: match?.oaiEndpoint ?? null,
-      active: match?.active ?? true,
-    };
+    return source;
   });
 
   const matched = new Set(matches.values());
   for (const row of existing) {
     if (matched.has(row)) continue;
-    sources.push(row);
+    const source = finish(row);
+    sources.push(source);
     issues.push({
       type: 'csv_row_not_in_inventory',
       location: 'sources.csv',
-      id: row.id,
-      name: row.nameOriginal,
-      detail: 'Kept unchanged',
+      id: source.id,
+      name: source.nameOriginal,
+      detail: 'Not in the inventory, kept',
     });
+  }
+
+  const finalIds = new Set(sources.map((source) => source.id));
+  if (finalIds.size !== sources.length) throw new Error('An override gives two sources one id');
+  for (const { id, field, value } of overrides) {
+    const target = field === 'id' ? value : id;
+    if (!finalIds.has(target)) throw new Error(`Override for unknown source "${target}"`);
   }
   return { sources, issues };
 }

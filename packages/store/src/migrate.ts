@@ -44,7 +44,10 @@ export function pendingMigrations(db: Database, directory: string): Migration[] 
   return migrations.filter((migration) => !applied.has(migration.name));
 }
 
-/** Applies pending migrations in file name order, each in its own transaction. */
+/**
+ * Applies pending migrations in file name order, each in its own transaction. Foreign keys are
+ * not enforced while a migration runs, so it can rebuild a table, but all must hold at its end.
+ */
 export function migrate(db: Database, directory: string): string[] {
   const pending = pendingMigrations(db, directory);
   if (pending.length === 0) return [];
@@ -57,8 +60,19 @@ export function migrate(db: Database, directory: string): string[] {
   );
   const apply = db.transaction((migration: Migration) => {
     db.exec(migration.sql);
+    const broken = db.pragma('foreign_key_check') as unknown[];
+    if (broken.length > 0) {
+      throw new Error(`Migration ${migration.name} breaks ${broken.length} foreign keys`);
+    }
     record.run(migration.name, migration.checksum, new Date().toISOString());
   });
-  for (const migration of pending) apply(migration);
+  // SQLite ignores this pragma inside a transaction, so it is set around them.
+  const enforced = db.pragma('foreign_keys', { simple: true });
+  db.pragma('foreign_keys = OFF');
+  try {
+    for (const migration of pending) apply(migration);
+  } finally {
+    db.pragma(`foreign_keys = ${enforced}`);
+  }
   return pending.map((migration) => migration.name);
 }

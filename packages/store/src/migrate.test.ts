@@ -77,4 +77,41 @@ describe('migrate', () => {
       '0001_init.sql',
     ]);
   });
+
+  it('allows a new harvest method in 0002 and keeps rows that point to a source', () => {
+    db.pragma('foreign_keys = ON');
+    migrate(db, directory);
+    db.exec(`
+      INSERT INTO sources (id, type, name_original, harvest_method, issns, notes)
+        VALUES ('a', 'journal', 'Elmi əsər', 'manual', '["3006-1342"]', 'qeyd');
+      INSERT INTO works (id, source_id, title, language_source, created_at, updated_at)
+        VALUES ('w', 'a', 'Başlıq', 'detector', 'now', 'now');
+      INSERT INTO work_authors (work_id, position, name_raw) VALUES ('w', 1, 'Əliyev');
+    `);
+    const source = db.prepare('SELECT * FROM sources').get();
+    copyFileSync(
+      join(INIT, '../0002_openalex_harvest_method.sql'),
+      join(directory, '0002_openalex_harvest_method.sql'),
+    );
+
+    expect(migrate(db, directory)).toEqual(['0002_openalex_harvest_method.sql']);
+    expect(db.prepare('SELECT * FROM sources').get()).toEqual(source);
+    expect(db.prepare('SELECT COUNT(*) FROM work_authors').pluck().get()).toBe(1);
+
+    db.exec("UPDATE sources SET harvest_method = 'openalex'");
+    expect(() => db.exec("UPDATE sources SET harvest_method = 'rss'")).toThrow('CHECK');
+    expect(() => db.exec("UPDATE works SET source_id = 'b'")).toThrow('FOREIGN KEY');
+  });
+
+  it('rolls back a migration that breaks a foreign key', () => {
+    db.pragma('foreign_keys = ON');
+    migrate(db, directory);
+    writeFileSync(
+      join(directory, '0002_bad.sql'),
+      "INSERT INTO harvest_runs (id, source_id, api, started_at, status) VALUES ('r', 'nope', 'oai', 'now', 'running');",
+    );
+    expect(() => migrate(db, directory)).toThrow('breaks 1 foreign keys');
+    expect(db.prepare('SELECT COUNT(*) FROM harvest_runs').pluck().get()).toBe(0);
+    expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
+  });
 });
