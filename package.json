@@ -13,7 +13,8 @@
     "lint": "eslint . --max-warnings 0 && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run"
+    "test": "vitest run",
+    "store:migrate": "node packages/store/src/migrate-cli.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

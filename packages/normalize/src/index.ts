@@ -1,2 +1,3 @@
-// Pure text functions shared by Node and the browser; no Node-only APIs. Implemented in task 4.
-export {};
+// Pure text functions shared by Node and the browser; no Node-only APIs.
+export { normalizeDoi } from './doi.ts';
+export { titleKey } from './title-key.ts';

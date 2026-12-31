@@ -33,6 +33,7 @@ Requirements: Node.js 22 (22.18 or newer) and [pnpm](https://pnpm.io/installatio
 
 ```bash
 pnpm install
+pnpm store:migrate         # create data/build/scholar.sqlite
 pnpm --filter web dev       # development server
 pnpm --filter web build     # static export into apps/web/out
 pnpm --filter web preview   # serve apps/web/out locally
@@ -56,7 +57,7 @@ pnpm test
 | Path                 | Contents                                         |
 | -------------------- | ------------------------------------------------ |
 | `apps/web`           | Next.js site, exported as static files           |
-| `packages/store`     | SQLite data store (planned)                      |
+| `packages/store`     | SQLite data store: schema and queries            |
 | `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)    |
 | `packages/normalize` | Text normalization, language detection (planned) |
 | `data/inventory`     | Original journal inventory                       |
