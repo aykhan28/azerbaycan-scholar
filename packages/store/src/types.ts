@@ -6,6 +6,8 @@ export interface LocalizedText {
 }
 
 export type SourceApi = 'openalex' | 'crossref' | 'oai';
+/** Harvest records also hold what the landing pages of single works say. */
+export type RecordOrigin = SourceApi | 'landing';
 
 export interface Source {
   id: string;
@@ -99,7 +101,7 @@ export interface ListWorksOptions extends WorkFilter {
 }
 
 export interface HarvestRecordInput {
-  sourceApi: SourceApi;
+  sourceApi: RecordOrigin;
   externalId: string;
   sourceId: string;
   payload: unknown;
@@ -113,7 +115,7 @@ export interface HarvestRecord extends HarvestRecordInput {
 
 export interface ListHarvestRecordsOptions {
   sourceId?: string;
-  sourceApi?: SourceApi;
+  sourceApi?: RecordOrigin;
   /** Return records after this id; pass the last id of the previous page. */
   afterId?: string;
   limit: number;
@@ -168,7 +170,7 @@ export interface Store {
   /** Ordered by id. */
   listHarvestRecords(options: ListHarvestRecordsOptions): Promise<HarvestRecord[]>;
 
-  countHarvestRecords(filter: { sourceId: string; sourceApi: SourceApi }): Promise<number>;
+  countHarvestRecords(filter: { sourceId: string; sourceApi: RecordOrigin }): Promise<number>;
 
   /** Returns the id of the new run. */
   startHarvestRun(sourceId: string, api: SourceApi): Promise<string>;

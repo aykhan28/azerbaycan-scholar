@@ -12,6 +12,7 @@ import type {
   ListHarvestRecordsOptions,
   ListWorksOptions,
   Source,
+  RecordOrigin,
   SourceApi,
   SourceInput,
   Store,
@@ -434,7 +435,13 @@ export function createSqliteStore(db: Database): Store {
         .map((row) => fromRow(HARVEST_RECORD_COLUMNS, row));
     },
 
-    async countHarvestRecords({ sourceId, sourceApi }: { sourceId: string; sourceApi: SourceApi }) {
+    async countHarvestRecords({
+      sourceId,
+      sourceApi,
+    }: {
+      sourceId: string;
+      sourceApi: RecordOrigin;
+    }) {
       const row = statements.countHarvestRecords.get({
         source_id: sourceId,
         source_api: sourceApi,
