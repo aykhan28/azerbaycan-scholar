@@ -44,6 +44,14 @@ from `NEXT_PUBLIC_BASE_PATH` (default `/azerbaycan-scholar`). Set it to an empty
 string to serve from the domain root, and use the same value for `build` and
 `preview`.
 
+The list of journals lives in `data/sources.csv`. Its `id` column is used in URLs and
+must not change once published.
+
+```bash
+pnpm harvest sources:sync   # load data/sources.csv into the data store
+pnpm sources:build          # rebuild the CSV from the inventory, keeping existing ids
+```
+
 Checks:
 
 ```bash
@@ -60,6 +68,7 @@ pnpm test
 | `packages/store`     | SQLite data store: schema and queries            |
 | `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)    |
 | `packages/normalize` | Text normalization, language detection (planned) |
+| `data/sources.csv`   | Journals to index, with stable ids               |
 | `data/inventory`     | Original journal inventory                       |
 | `data/decisions`     | Manual language and takedown decisions           |
 
