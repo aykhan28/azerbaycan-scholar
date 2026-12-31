@@ -28,12 +28,23 @@ function rank(work: HarvestedWork, group: HarvestedWork[]): number {
 }
 
 /**
+ * This publisher registered many articles twice, once with the pages 1-3 whatever the real ones
+ * are (maintainer's decision; no other prefix does this).
+ */
+function hasPlaceholderPages(work: HarvestedWork): boolean {
+  return (
+    (work.doi?.startsWith('10.28942/') ?? false) && /^0*1\s*[-–—]\s*0*3$/.test(work.pages ?? '')
+  );
+}
+
+/**
  * The DOI registered first goes first, so that a later registration does not change the id of a
  * published work.
  */
 function compare(a: HarvestedWork, b: HarvestedWork, group: HarvestedWork[]): number {
   const text = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
   return (
+    Number(hasPlaceholderPages(a)) - Number(hasPlaceholderPages(b)) ||
     rank(a, group) - rank(b, group) ||
     text(a.registeredAt ?? '', b.registeredAt ?? '') ||
     a.key.length - b.key.length ||
@@ -51,8 +62,11 @@ function samePlace(a: HarvestedWork, b: HarvestedWork): boolean {
   const pairs = [
     [value(a.volume), value(b.volume)],
     [value(a.issue), value(b.issue)],
-    [firstPage(a), firstPage(b)],
   ];
+  const sameIssue = pairs.every(([x, y]) => x !== null && x === y);
+  if (!sameIssue || !(hasPlaceholderPages(a) || hasPlaceholderPages(b))) {
+    pairs.push([firstPage(a), firstPage(b)]);
+  }
   return pairs.every(([x, y]) => x === null || y === null || x === y);
 }
 

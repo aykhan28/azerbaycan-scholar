@@ -6,7 +6,7 @@ import {
   titleKey,
 } from '@azerbaycan-scholar/normalize';
 import type { LocalizedText, WorkAuthor, WorkInput } from '@azerbaycan-scholar/store';
-import { personKey, type HarvestedAuthor } from './authors.ts';
+import { personKey, sharePeople, type HarvestedAuthor } from './authors.ts';
 import { isFileUrl } from './landing-page.ts';
 import type { MergedWork } from './merge-duplicates.ts';
 import { doiUrl, type HarvestedWork } from './work-metadata.ts';
@@ -79,7 +79,9 @@ export function mergeAuthors(
   crossref: HarvestedAuthor[],
 ): WorkAuthor[] {
   const rest = [...crossref];
-  const authors = openalex.map((author) => {
+  // OpenAlex sometimes has the authors of another article; Crossref has them from the publisher.
+  const wrong = crossref.length > 0 && !sharePeople(openalex, crossref);
+  const authors = (wrong ? [] : openalex).map((author) => {
     const index = rest.findIndex((other) => personKey(other.name) === personKey(author.name));
     const match = index < 0 ? undefined : rest.splice(index, 1)[0];
     return {
@@ -91,7 +93,7 @@ export function mergeAuthors(
     };
   });
   // When the lists have the same length, an unmatched name is another spelling, not a person more.
-  if (crossref.length > openalex.length) authors.push(...rest);
+  if (wrong || crossref.length > openalex.length) authors.push(...rest);
   return authors.map(({ name, raw, split, given, family, orcid, affiliation }) => ({
     name,
     nameRaw: raw,

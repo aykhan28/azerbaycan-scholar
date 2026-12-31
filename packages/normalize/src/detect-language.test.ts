@@ -114,6 +114,34 @@ describe('detectLanguage', () => {
     },
   );
 
+  it.each([
+    'KÚNXOJA SHIǴARMALARINIŃ KÓRKEMLIK ÓZGESHELIGI',
+    'La Contradiction Inter-Qizilbache et Defaite de Tchaldiran (920/1514)',
+    'СРАВНЕНИЕ МЕЖДУ СОБОЙ SQLSERVER, SQL LITE, MYSQL',
+    'MAXQDA eğitimi verildi',
+    'Yalnız ebeveynler maratonu tek başına koşuyor!',
+    'Nasimi\'s "Anal-haqq" philosophy',
+  ])('does not take %j for Azerbaijani', (title) => {
+    const { language, confidence } = detectLanguage({ title, abstract: null });
+    expect(language === 'az' && confidence >= CONFIDENT).toBe(false);
+  });
+
+  it.each(['SİVİLİZASİYALARIN TOQQUŞMASI', 'QLOBAL İQTİSADİYYATDA TURİZM'])(
+    'still accepts the az title %j without ə',
+    (title) => {
+      const guess = detectLanguage({ title, abstract: null });
+      expect(guess.language).toBe('az');
+      expect(guess.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+    },
+  );
+
+  it('goes by the title when the abstract has a broken font encoding', () => {
+    const abstract = String.raw`$]ԥUED\FDQGD \HJDQԥ ]ԥGԥVL UHNRQVWUXNWLY FԥUUDKL\\ԥVL ú|EԥVL DNDGHPLN 2IWDOPRORJL\D 0ԥUNԥ]LQLQ Qԥ]GLQGԥ \DUDGÕODUDT IԥDOL\\ԥW ÕQÕQ`;
+    const guess = detectLanguage({ title: 'GÖZÜN ZƏDƏSİ VƏ CƏRRAHİYYƏSİ ŞÖBƏSİ', abstract });
+    expect(guess.language).toBe('az');
+    expect(guess.confidence).toBeGreaterThanOrEqual(CONFIDENT);
+  });
+
   it('decides works with English metadata only, but not those with an Azerbaijani title', () => {
     const work = { title: 'Waqfs and poverty alleviation in Azerbaijan', abstract: null };
     expect(detectLanguage(work)).toMatchObject({ language: 'en', confidence: CONFIDENT });

@@ -31,7 +31,8 @@ const FREQUENT_WORDS: Record<Language, Set<string>> = {
     've ile için olarak değil gibi göre çok kadar üzerine üzerinde tarafindan hakkinda özet ' +
       'anahtar kelimeler çalişmada makalede makale çalişma araştirma ise hem her bağlaminda ' +
       'arasindaki olduğu etkisi incelenmesi değerlendirme örneği türkiye bir yöntem amaci ' +
-      'eden ettiği yilinda yüzyil yeni döneminde bazi',
+      'eden ettiği yilinda yüzyil yeni döneminde bazi nasil tedavi tedavisi üniversitesi ' +
+      'fakültesi eğitimi başina ama',
   ),
   ru: words(
     'и в на с по для из от что как не это к о при или их его также были между является статье ' +
@@ -63,15 +64,15 @@ const ENGLISH_TITLE_WORDS = words(
 
 /** Turkish endings where Azerbaijani has q or d: -mak/-maq, -mıştır/-mışdır, -maktadır. */
 const TURKISH_ENDING =
-  /(?:mak|luk|arak|acak|tadir|tedir|(?:mi|mu|mü)ştir|(?:mu|mü)ştur|(?:mu|mü)ştür)$/;
+  /(?:mak|luk|arak|acak|tadir|tedir|(?:mi|mu|mü)ştir|(?:mu|mü)ştur|(?:mu|mü)ştür|[iuü]yor(?:lar|ler)?)$/;
 const ENGLISH_ENDING = /(?:tion|tions|ing|ment|ness|ical|ity|ous|ive|ed)$/;
 /** Case and noun endings, enough to tell Russian from other languages in plain Cyrillic. */
 const RUSSIAN_ENDING =
   /(?:ого|ему|ый|ий|ой|ая|ое|ые|ых|их|ние|ния|нии|ость|ости|ция|ции|ство|ства|ский|ов|ами|ях|ы)$/;
 /** International words: informasiya and riyaziyyat, Turkish enformasyon and riyaziyat. */
 const AZ_LOANWORD = /\p{L}{3}(?:[sz]iya|iyyat)/u;
-/** q is rare in English outside "qu" and absent from Turkish. */
-const AZ_Q = /q(?!u[aeiou])/;
+/** q is rare in English outside "qu" and absent from Turkish. SQL and MAXQDA are product names. */
+const AZ_Q = /(?<![sx])q(?!u[aeiou])/;
 
 const AZ_CYRILLIC = /[ҹҝј]/u;
 const SHARED_CYRILLIC = /[әөүһғ]/u;
@@ -86,7 +87,8 @@ const UZBEK_WORDS = words(
 );
 
 /** Karakalpak and Romanian letters. */
-const OTHER_LATIN = /[ǵńțșăţ]/u;
+const OTHER_LATIN = /[áíóúǵńțșăţ]/u;
+const FRENCH_WORDS = words('la le les des du et une dans est sur aux par');
 
 /** Confidence that a text is in a language other than the four. */
 const OTHER_LANGUAGE = 0.9;
@@ -168,8 +170,11 @@ function detectCyrillic(text: string, tokens: string[]): LanguageGuess {
 
 function detectLatin(text: string, tokens: string[]): LanguageGuess {
   if (isUzbek(text, tokens)) return otherLanguage('Uzbek words or letters, no ə');
-  if (!text.includes('ə') && countMatches(text, OTHER_LATIN) >= 3) {
+  if (!text.includes('ə') && countMatches(text, OTHER_LATIN) >= 2) {
     return otherLanguage('Karakalpak or Romanian letters, no ə');
+  }
+  if (!text.includes('ə') && new Set(tokens.filter((t) => FRENCH_WORDS.has(t))).size >= 2) {
+    return otherLanguage('French words, no ə');
   }
   const count = (test: (token: string) => boolean) => tokens.filter(test).length;
   const schwa = count((token) => token.includes('ə'));
@@ -221,6 +226,12 @@ function isEnglishTitle(title: string): boolean {
   if (/[əğşçöü]/.test(lower)) return false;
   const tokens = lower.match(/[\p{L}\p{M}]+/gu) ?? [];
   return tokens.some((token) => ENGLISH_TITLE_WORDS.has(token)) || /\p{L}{2}['’`´]s\s/u.test(lower);
+}
+
+/** Text copied from a PDF whose font has its own encoding: "]ԥUED\FDQGD \HJDQԥ RODQ". */
+function isGarbled(text: string): boolean {
+  // Formulas have one of the two: indolo[2,3-b]quinoxaline, \alpha.
+  return countMatches(text, /\p{L}[\]|]\p{L}/u) >= 3 && countMatches(text, /\\\p{L}/u) >= 3;
 }
 
 /** Detects the language of one text, without knowing whether it is a title or an abstract. */
@@ -285,7 +296,8 @@ function detectFromMetadata(work: {
   abstract: string | null;
 }): LanguageGuess {
   const title = detectTextLanguage(work.title ?? '');
-  const abstract = detectTextLanguage(work.abstract ?? '');
+  const readable = isGarbled(work.abstract ?? '') ? '' : (work.abstract ?? '');
+  const abstract = detectTextLanguage(readable);
   const reasons = [
     ...title.reasons.map((reason) => `title: ${reason}`),
     ...abstract.reasons.map((reason) => `abstract: ${reason}`),
@@ -308,6 +320,9 @@ function detectFromMetadata(work: {
   }
   if (abstract.language === 'az' && title.language !== 'en' && isEnglishTitle(work.title ?? '')) {
     return result('az', 0.5, 'en title with an az abstract');
+  }
+  if (title.language === 'az' && abstract.language !== 'az' && isEnglishTitle(work.title ?? '')) {
+    return result('en', CONFIDENT, 'en title');
   }
   if (abstract.language === null) return result(title.language, title.confidence, 'title only');
   if (title.language === null) {

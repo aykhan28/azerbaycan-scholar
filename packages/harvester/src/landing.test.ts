@@ -264,6 +264,10 @@ describe('landing language', () => {
       verdict: 'az',
       source: 'manual',
     });
+    // 10.36719/2706-6185/55/69-74: an English article registered with Azerbaijani metadata only.
+    expect(resolveLanguage({ decision: 'not_az', guess: sure, landing: undefined, sites })).toEqual(
+      { verdict: 'not_az', source: 'manual' },
+    );
     expect(resolveLanguage({ decision: undefined, guess: sure, landing, sites })).toEqual({
       verdict: 'not_az',
       source: 'landing',

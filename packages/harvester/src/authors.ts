@@ -15,7 +15,10 @@ export interface HarvestedAuthor {
 /** Azerbaijan Science Center registers itself as an author of the articles it publishes. */
 const PUBLISHER = /azerbaijan science cent|azerbaycan elm merkezi/i;
 const ORGANIZATION =
-  /universit|institut|akademi|academy|mərkəz|merkez|\bcent(?:er|re)\b|центр|университет|институт|академия|nazirliy/iu;
+  /univer[sc]|unives|univse|unvers|colleg|collage|school|ministry|журнал|journal|jurnal|ittifaq|muzey|social protection|universit|institut|akademi|academy|mərkəz|merkez|\bcent(?:er|re)\b|центр|университет|институт|академия|nazirliy/iu;
+/** A place or a post that a record lists as an author: "Bakı, Azərbaycan", "teacher of a branch". */
+const PLACE_OR_POST =
+  /^(?:bakı|baku|azərbaycan|azerbaijan)(?:\s*,|$)|(?<!\p{L})(?:teacher|branch|filialı|kafedrası|преподаватель|doctor of)(?!\p{L})/iu;
 /** Degrees, posts and departments, which some records list among the names. */
 const NOT_A_NAME =
   /doktor|doctor|dosent|professor|kafedra|magistr|filial|bölmə|şöbə|kurs|branch|(?<!\p{L})(?:dos|prof|dr)\./iu;
@@ -72,10 +75,11 @@ export function splitNames(text: string): string[] | null {
 
 /** Separates joined names. Who the ORCID and the affiliation belong to is then unknown. */
 export function splitAuthors(authors: HarvestedAuthor[]): HarvestedAuthor[] {
-  const result = authors.flatMap((author) => {
+  const separated = authors.flatMap((author) => {
     const people = splitNames(author.name);
     if (!people) {
-      return { ...author, name: author.name.replace(/^[\s,;]+|[\s,;]+$/g, '') || author.name };
+      const name = author.name.replace(/\s+et al\..*$/i, '').replace(/^[\s,;]+|[\s,;]+$/g, '');
+      return { ...author, name: withoutRepetition(name) || author.name };
     }
     return people.map((name) => ({
       name,
@@ -87,7 +91,14 @@ export function splitAuthors(authors: HarvestedAuthor[]): HarvestedAuthor[] {
       affiliation: null,
     }));
   });
-  if (!result.some(({ split }) => split)) return result;
+  // OpenAlex cuts "A B, C D A B, C D" at the commas, which invents a person called "C D A B".
+  const names = new Set(separated.map(({ name }) => name));
+  const isInvented = (name: string) =>
+    [...names].some(
+      (first) => name.startsWith(`${first} `) && names.has(name.slice(first.length + 1)),
+    );
+  const result = separated.filter(({ name }) => !isInvented(name));
+  if (result.length === separated.length && !result.some(({ split }) => split)) return result;
   // A person may be listed alone as well as in a joined name.
   const seen = new Set<string>();
   return result.filter(({ name }) => seen.size !== seen.add(personKey(name)).size);
@@ -96,6 +107,16 @@ export function splitAuthors(authors: HarvestedAuthor[]): HarvestedAuthor[] {
 /** Leaves out organizations among the authors, but keeps one that is the only author. */
 export function withoutOrganizations(authors: HarvestedAuthor[]): HarvestedAuthor[] {
   const others = authors.filter(({ name }) => !PUBLISHER.test(foldCase(name)));
-  const people = others.filter(({ name }) => !ORGANIZATION.test(foldCase(name)));
+  const people = others.filter(
+    ({ name }) => !ORGANIZATION.test(foldCase(name)) && !PLACE_OR_POST.test(foldCase(name)),
+  );
   return people.length > 0 ? people : others;
+}
+
+/** Whether two author lists have a word of a name in common, in any spelling. */
+export function sharePeople(a: HarvestedAuthor[], b: HarvestedAuthor[]): boolean {
+  const words = (authors: HarvestedAuthor[]) =>
+    authors.flatMap(({ name }) => personKey(name).split(' ')).filter((word) => word.length > 2);
+  const known = new Set(words(a));
+  return words(b).some((word) => known.has(word));
 }

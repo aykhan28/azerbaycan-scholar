@@ -224,6 +224,17 @@ describe('normalizeWorks', () => {
     ]);
   });
 
+  it('ignores the placeholder pages 1-3 of one publisher within an issue', async () => {
+    await crossref('10.28942/a', { volume: '3', issue: '2', page: '1-3' });
+    await crossref('10.28942/b', { volume: '3', issue: '2', page: '120-123' });
+    await crossref('10.28942/c', { volume: '4', issue: '2', page: '1-3' });
+    await crossref('10.1234/a', { volume: '7', issue: '2', page: '1-3' });
+    await crossref('10.1234/b', { volume: '7', issue: '2', page: '120-123' });
+    await run();
+    const found = (await works()).map(({ doi, doiAlt }) => [doi, ...doiAlt].join(' '));
+    expect(found.sort()).toEqual(['10.1234/a', '10.1234/b', '10.28942/b 10.28942/a', '10.28942/c']);
+  });
+
   it('prefers the DOI of the article to one that names the whole issue', async () => {
     await crossref('10.1234/x.2024.1', { created: { 'date-time': '2020-01-01T00:00:00Z' } });
     await crossref('10.1234/x.2024.1.005');
@@ -320,6 +331,32 @@ describe('work fields', () => {
     'Nizami Zeynalov, Ülviyyə Məmmədova Cəmilə Quliyeva, Aytac Rəcəbli',
   ])('does not separate %j', (text) => {
     expect(splitNames(text)).toBeNull();
+  });
+
+  it('drops the people OpenAlex invents where a repeated list was cut', () => {
+    const names = (list: string[]) => splitAuthors(list.map(person)).map(({ name }) => name);
+    expect(
+      names(['Şəhla Yusifzadə', 'Səbinə Mahmudova Şəhla Yusifzadə', 'Səbinə Mahmudova']),
+    ).toEqual(['Şəhla Yusifzadə', 'Səbinə Mahmudova']);
+    expect(
+      names(['A Quliyev', 'B Əliyev', 'C Həsənov A Quliyev', 'B Əliyev', 'C Həsənov']),
+    ).toEqual(['A Quliyev', 'B Əliyev', 'C Həsənov']);
+    expect(names(['Rəsul Qəniyev Rəsul Qəniyev'])).toEqual(['Rəsul Qəniyev']);
+  });
+
+  it('leaves out places and posts among the authors', () => {
+    const list = ['Baku, Azerbaijan', 'Tourism Collage teacher', 'Ulker Yagub Aliyeva'].map(person);
+    expect(withoutOrganizations(list).map(({ name }) => name)).toEqual(['Ulker Yagub Aliyeva']);
+  });
+
+  it('takes the longer author list, but Crossref when OpenAlex has other people', () => {
+    const names = (a: string[], b: string[]) =>
+      mergeAuthors(a.map(person), b.map(person)).map(({ name }) => name);
+    expect(names(['Əli Həsənov'], ['Əli Həsənov', 'Lalə Quliyeva'])).toHaveLength(2);
+    expect(names(['Əli Həsənov', 'Lalə Quliyeva'], ['Əli Həsənov'])).toHaveLength(2);
+    expect(names(['Anderson Dias', 'Breno Barrioni'], ['İsaxan İsaxanlı'])).toEqual([
+      'İsaxan İsaxanlı',
+    ]);
   });
 
   it('keeps the original text, drops repeated people and an ORCID of unknown owner', () => {
