@@ -93,6 +93,13 @@ describe('detectLanguage', () => {
     expect(guess.confidence).toBeLessThan(CONFIDENT);
   });
 
+  it('decides works with English metadata only, but not those with an Azerbaijani title', () => {
+    const work = { title: 'Waqfs and poverty alleviation in Azerbaijan', abstract: null };
+    expect(detectLanguage(work)).toMatchObject({ language: 'en', confidence: CONFIDENT });
+    const otherTitles = ['Azərbaycanda vəqflər və yoxsulluğun azaldılması'];
+    expect(detectLanguage({ ...work, otherTitles }).confidence).toBeLessThan(CONFIDENT);
+  });
+
   it('is not sure about a long text without ə', () => {
     const text = 'Qafqaz albaniyasinin tarixi cografiyasinin tarixsunasligi haqqinda qisa qeydler';
     expect(detectTextLanguage(text).confidence).toBeLessThan(CONFIDENT);

@@ -234,12 +234,18 @@ export function detectLanguage(work: {
   otherTitles?: string[];
 }): LanguageGuess {
   const guess = detectFromMetadata(work);
-  if (guess.language === 'az' || guess.confidence < CONFIDENT) return guess;
   const azerbaijani = (work.otherTitles ?? []).some((other) => {
     const { language, confidence } = detectTextLanguage(other);
     return language === 'az' && confidence >= CONFIDENT;
   });
-  if (!azerbaijani) return guess;
+  if (!azerbaijani) {
+    // Decided by the maintainer: a work with English metadata only is not Azerbaijani in the first
+    // release, even in a journal that is mostly Azerbaijani.
+    const englishOnly = guess.language === 'en' && !/[əә]/iu.test(`${work.title}${work.abstract}`);
+    if (!englishOnly || guess.confidence >= CONFIDENT) return guess;
+    return { ...guess, confidence: CONFIDENT, reasons: [...guess.reasons, 'English only'] };
+  }
+  if (guess.language === 'az' || guess.confidence < CONFIDENT) return guess;
   // Journals translate titles in both directions, so this does not show the language of the work.
   return {
     ...guess,
