@@ -1,0 +1,20 @@
+# Local agent instructions and working notes
+CLAUDE.md
+TASKS.md
+.claude/
+logs/
+
+# Secrets
+.env
+
+# Dependencies and local tooling
+node_modules/
+.venv/
+third_party/
+
+# Build and test output
+.next/
+coverage/
+
+# Windows download metadata (WSL)
+*:Zone.Identifier
