@@ -18,3 +18,9 @@ coverage/
 
 # Windows download metadata (WSL)
 *:Zone.Identifier
+
+# Generated data and build artifacts
+data/build/
+apps/web/out/
+next-env.d.ts
+*.tsbuildinfo

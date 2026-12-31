@@ -1,9 +1,13 @@
 # Azerbaycan Scholar
 
+[![CI](https://github.com/aykhan28/azerbaycan-scholar/actions/workflows/ci.yml/badge.svg)](https://github.com/aykhan28/azerbaycan-scholar/actions/workflows/ci.yml)
+
 An open-source, independent search engine for research written in Azerbaijani.
 
-> **Status: work in progress.** The repository currently holds only the project
-> skeleton. There is nothing to run yet.
+[Azərbaycanca](#azərbaycanca)
+
+> **Status: work in progress.** The workspace and a placeholder home page exist.
+> Harvesting, search and article pages are not built yet.
 
 ## Purpose
 
@@ -23,14 +27,70 @@ Only works whose main text is in Azerbaijani are indexed, from journals based in
 Azerbaijan and abroad. The project is not affiliated with any government or
 institution.
 
+## How to run
+
+Requirements: Node.js 22 (22.18 or newer) and [pnpm](https://pnpm.io/installation).
+
+```bash
+pnpm install
+pnpm --filter web dev       # development server
+pnpm --filter web build     # static export into apps/web/out
+pnpm --filter web preview   # serve apps/web/out locally
+```
+
+The site opens at <http://localhost:3000/azerbaycan-scholar/>. The base path comes
+from `NEXT_PUBLIC_BASE_PATH` (default `/azerbaycan-scholar`). Set it to an empty
+string to serve from the domain root, and use the same value for `build` and
+`preview`.
+
+Checks:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+```
+
+## Repository layout
+
+| Path                 | Contents                                         |
+| -------------------- | ------------------------------------------------ |
+| `apps/web`           | Next.js site, exported as static files           |
+| `packages/store`     | SQLite data store (planned)                      |
+| `packages/harvester` | OpenAlex and Crossref harvester CLI (planned)    |
+| `packages/normalize` | Text normalization, language detection (planned) |
+| `data/inventory`     | Original journal inventory                       |
+| `data/decisions`     | Manual language and takedown decisions           |
+
 ## Azərbaycanca
 
 Azerbaycan Scholar Azərbaycan dilində yazılmış elmi işlər üçün açıq mənbəli və
-müstəqil axtarış sistemidir. Layihə hazırlanma mərhələsindədir.
+müstəqil axtarış sistemidir. Layihə hazırlanma mərhələsindədir: hələlik yalnız
+ilkin ana səhifə var, axtarış işləmir.
+
+### Məqsəd
+
+Azərbaycan dilində elmi işlər yüzlərlə jurnala səpələnib və ümumi axtarış
+sistemlərində çətin tapılır. Məqsədimiz onları hər kəs üçün bir yerdə axtarıla
+bilən etməkdir.
+
+### PDF yoxdur, yalnız metaməlumatlar və keçidlər
 
 Biz yalnız metaməlumatları (başlıq, müəlliflər, tarixlər, annotasiya,
 identifikatorlar) indeksləyir və orijinal nəşrin səhifəsinə keçid veririk. Tam
 mətnlər və PDF faylları heç vaxt saxlanılmır və yayılmır.
+
+### Necə işə salmalı
+
+Node.js 22 (22.18 və ya daha yeni) və [pnpm](https://pnpm.io/installation) lazımdır.
+
+```bash
+pnpm install
+pnpm --filter web build     # statik sayt: apps/web/out
+pnpm --filter web preview   # saytı lokal açır
+```
+
+Sayt <http://localhost:3000/azerbaycan-scholar/> ünvanında açılır.
 
 ## License
 
