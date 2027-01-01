@@ -112,6 +112,28 @@ describe('search helpers', () => {
     expect(preview.length).toBeLessThanOrEqual(80);
     expect(preview.endsWith('…')).toBe(true);
   });
+
+  it('retains strong references to original Pagefind stubs so Web Worker GC cannot invalidate pagination', async () => {
+    const originalStub = {
+      id: 'az_1',
+      score: 1,
+      data: async () => ({
+        url: '/works/w1/',
+        excerpt: '',
+        meta: { title: 'Test' },
+        filters: {},
+      }),
+    };
+    const mockApi: PagefindApi = {
+      init: async () => {},
+      filters: async () => ({}),
+      search: async () => ({ results: [originalStub], filters: {} }),
+    };
+
+    const { results } = await runVariantSearch(mockApi, { queryText: 'Məmmədov' });
+    expect(results).toHaveLength(1);
+    expect(results[0]!.sourceStub).toBe(originalStub);
+  });
 });
 
 describe('Pagefind variant search integration', () => {
@@ -237,7 +259,7 @@ describe('Pagefind variant search integration', () => {
     for (const term of queries) {
       const { results } = await runVariantSearch(pf, { queryText: term });
       const items = await Promise.all(results.map((r) => r.data()));
-      resultSets.push(items.map((item) => item.url).sort());
+      resultSets.push(items.map((item) => item!.url).sort());
     }
 
     const expected = ['/works/w-az-1/', '/works/w-az-2/', '/works/w-az-3/'];
@@ -250,9 +272,10 @@ describe('Pagefind variant search integration', () => {
     const { results } = await runVariantSearch(pf, { queryText: 'polyarteritis nodosa' });
     expect(results).toHaveLength(1);
     const data = await results[0]!.data();
-    expect(data.url).toBe('/works/w-az-1/');
-    expect(data.meta.title).toBe('Kəskin B virus hepatitli xəstələrdə immunoloji göstəricilər');
-    expect(data.meta.abstract).not.toContain('mamadov');
+    expect(data).not.toBeNull();
+    expect(data!.url).toBe('/works/w-az-1/');
+    expect(data!.meta.title).toBe('Kəskin B virus hepatitli xəstələrdə immunoloji göstəricilər');
+    expect(data!.meta.abstract).not.toContain('mamadov');
   });
 
   it('supports filtering by year, source, AAK field, and type, and sorting by year', async () => {
@@ -261,21 +284,21 @@ describe('Pagefind variant search integration', () => {
       filters: { aak_field: 'Tibb elmləri' },
     });
     expect(byField.results).toHaveLength(1);
-    expect((await byField.results[0]!.data()).url).toBe('/works/w-az-1/');
+    expect((await byField.results[0]!.data())!.url).toBe('/works/w-az-1/');
 
     const byType = await runVariantSearch(pf, {
       queryText: '',
       filters: { type: 'conference-paper' },
     });
     expect(byType.results).toHaveLength(1);
-    expect((await byType.results[0]!.data()).url).toBe('/works/w-az-3/');
+    expect((await byType.results[0]!.data())!.url).toBe('/works/w-az-3/');
 
     const newestFirst = await runVariantSearch(pf, {
       queryText: 'Məmmədov',
       sort: 'year-desc',
     });
     const yearsDesc = await Promise.all(
-      newestFirst.results.map(async (r) => (await r.data()).meta.year),
+      newestFirst.results.map(async (r) => (await r.data())!.meta.year),
     );
     expect(yearsDesc).toEqual(['2025', '2023', '2021']);
 
@@ -284,7 +307,7 @@ describe('Pagefind variant search integration', () => {
       sort: 'year-asc',
     });
     const yearsAsc = await Promise.all(
-      oldestFirst.results.map(async (r) => (await r.data()).meta.year),
+      oldestFirst.results.map(async (r) => (await r.data())!.meta.year),
     );
     expect(yearsAsc).toEqual(['2021', '2023', '2025']);
   });

@@ -10,9 +10,9 @@ import {
   runVariantSearch,
   withBasePath,
   type FilterKey,
+  type MergedResultStub,
   type PagefindApi,
   type PagefindResultData,
-  type PagefindResultStub,
   type SearchFilters,
   type SortMode,
 } from '../lib/search.ts';
@@ -92,7 +92,7 @@ export function SearchClient({ basePath }: { basePath: string }) {
   const [page, setPage] = useState(1);
 
   const [facets, setFacets] = useState<FilterFacets>(EMPTY_FACETS);
-  const [allStubs, setAllStubs] = useState<PagefindResultStub[]>([]);
+  const [allStubs, setAllStubs] = useState<MergedResultStub[]>([]);
   const [pageItems, setPageItems] = useState<PagefindResultData[]>([]);
   const [loading, setLoading] = useState(false);
   const [indexError, setIndexError] = useState(false);
@@ -144,11 +144,14 @@ export function SearchClient({ basePath }: { basePath: string }) {
         setAllStubs(results);
         const { slice, page: safePage } = paginateResults(results, nextPage, PAGE_SIZE);
         setPage(safePage);
-        const loaded = await Promise.all(slice.map((stub) => stub.data()));
+        const loaded = (await Promise.all(slice.map((stub) => stub.data()))).filter(
+          (item): item is PagefindResultData => item !== null,
+        );
         if (searchRunRef.current !== runId) return;
         setPageItems(loaded);
         setLoading(false);
-      } catch {
+      } catch (error) {
+        console.error('Search failed:', error);
         if (searchRunRef.current !== runId) return;
         setAllStubs([]);
         setPageItems([]);
@@ -225,12 +228,19 @@ export function SearchClient({ basePath }: { basePath: string }) {
     const runId = ++pageRunRef.current;
     setLoading(true);
     try {
-      const loaded = await Promise.all(slice.map((stub) => stub.data()));
+      const raw = await Promise.all(slice.map((stub) => stub.data()));
       if (pageRunRef.current !== runId) return;
-      setPageItems(loaded);
+      // If any worker callback expired (e.g. after a worker reset), re-run the search transparently.
+      if (raw.some((item) => item === null)) {
+        await executeSearch(activeQuery, filters, sort, safePage);
+        resultsHeadingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      setPageItems(raw as PagefindResultData[]);
       setLoading(false);
       resultsHeadingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch {
+    } catch (error) {
+      console.error('Failed to load search page:', error);
       if (pageRunRef.current !== runId) return;
       setLoading(false);
       setIndexError(true);

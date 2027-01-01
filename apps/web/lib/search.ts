@@ -25,7 +25,16 @@ export interface PagefindResultData {
 export interface PagefindResultStub {
   id: string;
   score: number;
-  data: () => Promise<PagefindResultData>;
+  data: () => Promise<PagefindResultData | null>;
+}
+
+export interface MergedResultStub extends PagefindResultStub {
+  /**
+   * Strong reference to the original object returned by Pagefind. Pagefind 1.6+ registers a
+   * `FinalizationRegistry` on that object in Web Worker mode to call `releaseData`; cloning the
+   * stub and dropping the original lets GC invalidate `data()` before the user opens page 2.
+   */
+  readonly sourceStub: PagefindResultStub;
 }
 
 export interface PagefindSearchResponse {
@@ -47,7 +56,7 @@ export interface PagefindApi {
 }
 
 export interface VariantSearchResult {
-  results: PagefindResultStub[];
+  results: MergedResultStub[];
   variants: QueryVariant[];
 }
 
@@ -98,6 +107,15 @@ function pagefindSort(sort: SortMode): Record<string, 'asc' | 'desc'> | undefine
   return undefined;
 }
 
+function wrapStub(stub: PagefindResultStub, score = stub.score): MergedResultStub {
+  return {
+    id: stub.id,
+    score,
+    sourceStub: stub,
+    data: () => stub.data(),
+  };
+}
+
 /**
  * Runs a query across all normalized spelling variants in Pagefind, merges and deduplicates the
  * results, and preserves either relevance ranking or global year sort order.
@@ -120,7 +138,7 @@ export async function runVariantSearch(
       return { results: [], variants: [] };
     }
     const response = await pagefind.search(null, pfOptions);
-    return { results: response.results, variants: [] };
+    return { results: response.results.map((stub) => wrapStub(stub)), variants: [] };
   }
 
   const variants = buildSearchVariants(trimmed);
@@ -135,14 +153,14 @@ export async function runVariantSearch(
 
   // When sorting by year, Pagefind encodes the global sort rank directly in `stub.score`, so we
   // keep `stub.score` unmodified to preserve chronological order across merged variants.
-  const byId = new Map<string, PagefindResultStub>();
+  const byId = new Map<string, MergedResultStub>();
   for (const { variant, response } of responses) {
     const multiplier = sort === 'relevance' ? VARIANT_MULTIPLIER[variant.kind] : 1;
     for (const stub of response.results) {
       const score = stub.score * multiplier;
       const existing = byId.get(stub.id);
       if (!existing || score > existing.score) {
-        byId.set(stub.id, { ...stub, score });
+        byId.set(stub.id, wrapStub(stub, score));
       }
     }
   }
