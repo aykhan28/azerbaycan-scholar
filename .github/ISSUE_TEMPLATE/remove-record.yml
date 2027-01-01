@@ -1,0 +1,41 @@
+name: Remove a record / Qeydin silinməsi
+description: Request removal (takedown) of a record or abstract from Azerbaycan Scholar.
+title: '[Takedown] '
+labels: ['takedown']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Azerbaycan Scholar stores bibliographic metadata and outbound links only — it never hosts PDFs or full texts.
+        If you want a record removed from the index, fill in the form below. Approved removals are recorded in
+        `data/decisions/suppressed.csv` so future harvests do not re-index the work.
+
+        Azerbaycan Scholar yalnız metaməlumat və keçid saxlayır (PDF yoxdur). Qeydin indeksdən çıxarılması üçün aşağıdakı məlumatları doldurun.
+
+  - type: input
+    id: target
+    attributes:
+      label: Work page URL, work ID, or DOI / Məqalə ünvanı, ID və ya DOI
+      placeholder: https://aykhan28.github.io/azerbaycan-scholar/works/... or 10.xxxx/...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: Your relationship to the work / Müraciət edən
+      options:
+        - Author / Müəllif
+        - Journal editor or publisher / Jurnal redaksiyası və ya nəşriyyat
+        - Rights holder / Hüquq sahibi
+        - Other / Digər
+    validations:
+      required: true
+
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason for removal / Silinmə səbəbi
+      placeholder: Briefly describe why this record should be removed.
+    validations:
+      required: true

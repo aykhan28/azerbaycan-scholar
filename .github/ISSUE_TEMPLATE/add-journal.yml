@@ -1,0 +1,64 @@
+name: Add my journal / Jurnal əlavə et
+description: Suggest an Azerbaijani-language scholarly journal to add to Azerbaycan Scholar.
+title: '[Add journal] '
+labels: ['journal']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest a journal that publishes scholarly articles whose main text is in Azerbaijani (based in Azerbaijan or abroad).
+        Azərbaycan dilində elmi məqalələr dərc edən jurnalı təklif edin.
+
+  - type: input
+    id: name
+    attributes:
+      label: Journal name / Jurnalın adı
+      placeholder: e.g. Azərbaycan Tibb Jurnalı
+    validations:
+      required: true
+
+  - type: input
+    id: publisher
+    attributes:
+      label: Publisher / Nəşriyyat
+      placeholder: University, academy, or publisher name
+
+  - type: input
+    id: country
+    attributes:
+      label: Country (ISO-2) / Ölkə
+      placeholder: AZ
+      value: AZ
+
+  - type: input
+    id: issns
+    attributes:
+      label: ISSN / eISSN
+      description: Comma-separated if both print and online ISSNs exist.
+      placeholder: 1234-5678, 8765-4321
+
+  - type: input
+    id: homepage
+    attributes:
+      label: Journal homepage URL / Jurnalın rəsmi saytı
+      placeholder: https://journal.example.az/
+    validations:
+      required: true
+
+  - type: input
+    id: doi_prefix
+    attributes:
+      label: Crossref DOI prefix or OAI-PMH endpoint (optional)
+      placeholder: 10.xxxxx or https://journal.example.az/index.php/.../oai
+
+  - type: input
+    id: aak
+    attributes:
+      label: AAK recognition and field(s) (optional) / AAK sahəsi
+      placeholder: e.g. Tibb elmləri, İqtisad elmləri
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional notes / Əlavə qeydlər
+      placeholder: Sample links to Azerbaijani-language articles, open-access platform (e.g. OJS), etc.

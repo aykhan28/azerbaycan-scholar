@@ -7,8 +7,8 @@ An open-source, independent search engine for research written in Azerbaijani.
 [Azərbaycanca](#azərbaycanca)
 
 > **Status: work in progress.** Harvesting, article pages with citations, client-side
-> search, journal pages, and the about page work. Takedown CLI and GitHub Pages deployment
-> are next.
+> search, journal pages, the about page, and takedown tools work. GitHub Pages deployment
+> is next.
 
 ## Purpose
 
@@ -77,8 +77,10 @@ The next step joins these records into works and keeps the Azerbaijani ones. It 
 at any time without harvesting again, and applies the decisions in `data/decisions/`:
 
 ```bash
-pnpm harvest normalize                    # writes data/build/normalize-report.md
-pnpm admin language-review --source <id>  # decide works whose language is unclear
+pnpm harvest normalize                          # writes data/build/normalize-report.md
+pnpm admin language-review --source <id>        # decide works whose language is unclear
+pnpm admin suppress <doi|id> --reason "..."     # record a takedown in data/decisions/suppressed.csv
+pnpm admin unsuppress <doi|id>                  # remove a takedown from data/decisions/suppressed.csv
 ```
 
 Manual corrections go into `data/sources.overrides.csv` (`id,field,value`);

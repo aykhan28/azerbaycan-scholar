@@ -83,7 +83,8 @@ export function AboutContent() {
                 (məqalənin DOI nömrəsini və ya səhifə ünvanını qeyd edin).
               </li>
               <li>
-                Birbaşa əlaqə: <code>[əlaqə ünvanı layihə sahibi tərəfindən əlavə olunacaq]</code>
+                Birbaşa əlaqə:{' '}
+                <a href="mailto:aykhanshirinzade28@gmail.com">aykhanshirinzade28@gmail.com</a>
               </li>
             </ul>
             <p className="muted">
@@ -169,7 +170,8 @@ export function AboutContent() {
                 (please include the work&apos;s DOI or page URL).
               </li>
               <li>
-                Direct contact: <code>[contact email to be added by the maintainer]</code>
+                Direct contact:{' '}
+                <a href="mailto:aykhanshirinzade28@gmail.com">aykhanshirinzade28@gmail.com</a>
               </li>
             </ul>
             <p className="muted">

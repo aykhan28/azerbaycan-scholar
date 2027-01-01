@@ -1,0 +1,45 @@
+name: Correct a record / Qeyddə düzəliş
+description: Report incorrect metadata (title, authors, dates, abstract, journal, or link) on a work or journal page.
+title: '[Correction] '
+labels: ['correction']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Report a metadata error on an indexed record or journal page.
+        İndekslənmiş məqalə və ya jurnal səhifəsindəki metaməlumat səhvini bildirin.
+
+  - type: input
+    id: target
+    attributes:
+      label: Work page URL, DOI, or journal URL / Məqalə ünvanı və ya DOI
+      placeholder: https://aykhan28.github.io/azerbaycan-scholar/works/... or 10.xxxx/...
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: fields
+    attributes:
+      label: What needs correction? / Nə düzəldilməlidir?
+      options:
+        - label: Title / Başlıq
+        - label: Authors or ORCID / Müəlliflər
+        - label: Publication dates / Tarixlər
+        - label: Abstract / Xülasə
+        - label: Publisher link / Nəşriyyat keçidi
+        - label: Language classification / Dil təyini
+        - label: Journal metadata / Jurnal məlumatı
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Current vs. correct information / Mövcud və düzgün məlumat
+      description: Please explain what is wrong and what the correct value should be.
+    validations:
+      required: true
+
+  - type: input
+    id: reference
+    attributes:
+      label: Publisher page or verification link (optional) / Təsdiq mənbəyi
+      placeholder: https://doi.org/10.xxxx/...
