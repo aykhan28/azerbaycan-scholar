@@ -11,7 +11,7 @@ import {
 } from '@azerbaycan-scholar/store';
 import { stringify } from 'csv-stringify/sync';
 import { personKey } from './authors.ts';
-import { buildWork, HIDDEN_EMAIL } from './build-work.ts';
+import { buildWork, chooseAbstracts, HIDDEN_EMAIL } from './build-work.ts';
 import { decideWorks, readDecisions, type Decisions } from './decide-works.ts';
 import { isFileUrl } from './landing-page.ts';
 import { parseSuppressions } from './suppressions.ts';
@@ -69,10 +69,18 @@ export async function normalizeWorks(
       },
       article.pageTitles,
     );
+    const { outcome: abstractOutcome } = chooseAbstracts(
+      [article.work, ...article.duplicates].flatMap(({ abstracts }) => abstracts),
+    );
     const keys = [workId(work), work.doi, ...work.doiAlt].filter((key) => key !== null);
     const key = keys.find((candidate) => suppressions.has(candidate));
     for (const used of keys) unusedSuppressions.delete(used);
-    return { article, work, suppressedReason: suppressions.get(key ?? '') ?? null };
+    return {
+      article,
+      work,
+      abstractOutcome,
+      suppressedReason: suppressions.get(key ?? '') ?? null,
+    };
   });
   const changes = await store.replaceWorks(
     built.map(({ work, suppressedReason }) => ({ work, suppressedReason })),
@@ -139,6 +147,15 @@ export async function normalizeWorks(
       'Only a translated abstract',
       count(({ work }) => work.abstract === null && work.abstractAlt.length > 0),
     ],
+    [
+      'Mixed-language abstract separated by language',
+      count(({ abstractOutcome }) => abstractOutcome === 'split'),
+    ],
+    [
+      'Mixed-language abstract given line breaks only',
+      count(({ abstractOutcome }) => abstractOutcome === 'line-broken'),
+    ],
+    ['Abstract left untouched', count(({ abstractOutcome }) => abstractOutcome === 'unchanged')],
     ['No authors', count(({ work }) => work.authors.length === 0)],
     ['Joined author names separated', count(({ work }) => work.authors.some((a) => a.nameSplit))],
     ['No landing URL, not shown', count(({ work }) => work.landingUrl === null)],

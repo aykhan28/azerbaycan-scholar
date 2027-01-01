@@ -135,5 +135,12 @@ Sayt <http://localhost:3000/azerbaycan-scholar/> ünvanında açılır.
 
 ## License
 
-[MIT](LICENSE). The citation styles in `apps/web/csl/` are CC BY-SA 3.0, see
-[apps/web/csl/README.md](apps/web/csl/README.md).
+[MIT](LICENSE).
+
+## Third-party licenses
+
+- **CSL styles and locales** (`apps/web/csl/`): [Citation Style Language](https://citationstyles.org) project — **CC BY-SA 3.0**. See [apps/web/csl/README.md](apps/web/csl/README.md) for upstream commits and attribution.
+- **citeproc-js** (used through Citation.js): **CPAL-1.0** or **AGPL-3.0** (Frank Bennett).
+- **Citation.js** (`@citation-js/core`, `plugin-csl`, `plugin-bibtex`, `plugin-ris`): **MIT**.
+- **Next.js** and **React**: **MIT**.
+- **better-sqlite3** and **Zod**: **MIT**.

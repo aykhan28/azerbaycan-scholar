@@ -3,6 +3,7 @@ import {
   cyrillicToLatin,
   detectTextLanguage,
   fixMixedScript,
+  splitAbstract,
   titleKey,
 } from '@azerbaycan-scholar/normalize';
 import type { LocalizedText, WorkAuthor, WorkInput } from '@azerbaycan-scholar/store';
@@ -54,23 +55,66 @@ export function chooseTitles(
   };
 }
 
-/** The Azerbaijani abstract is the main one; those in another language are translations. */
-function chooseAbstracts(
-  abstracts: HarvestedWork['abstracts'],
-): Pick<WorkInput, 'abstract' | 'abstractAlt' | 'abstractSource'> {
-  const found = abstracts.map(({ text, source }) => {
-    // Only a few short ones are not recognized; they are not worth hiding as "unknown language".
-    return { text: hideEmails(text), source, lang: detectTextLanguage(text).language ?? 'az' };
-  });
-  const main = found.find(({ lang }) => lang === 'az');
+export type AbstractSplitOutcome = 'none' | 'split' | 'line-broken' | 'unchanged';
+
+export interface ChosenAbstracts extends Pick<
+  WorkInput,
+  'abstract' | 'abstractAlt' | 'abstractSource'
+> {
+  outcome: AbstractSplitOutcome;
+}
+
+/**
+ * Picks the Azerbaijani abstract as `abstract` and other languages as `abstractAlt`.
+ * When a single harvested abstract joins multiple languages, `splitAbstract` separates confident
+ * blocks into their respective language fields or adds line breaks at uncertain switches.
+ */
+export function chooseAbstracts(abstracts: HarvestedWork['abstracts']): ChosenAbstracts {
+  if (abstracts.length === 0) {
+    return { abstract: null, abstractAlt: [], abstractSource: null, outcome: 'none' };
+  }
+  const candidates: { text: string; source: 'crossref' | 'openalex'; lang: string }[] = [];
+  let outcome: AbstractSplitOutcome = 'unchanged';
+
+  for (const { text, source } of abstracts) {
+    const clean = hideEmails(text);
+    const result = splitAbstract(clean);
+    if (result.status === 'split') {
+      outcome = 'split';
+      for (const block of result.blocks) {
+        candidates.push({ text: block.text, source, lang: block.lang });
+      }
+    } else if (result.status === 'line-broken') {
+      if (outcome !== 'split') outcome = 'line-broken';
+      candidates.push({
+        text: result.text,
+        source,
+        lang: detectTextLanguage(clean).language ?? 'az',
+      });
+    } else {
+      // Only a few short ones are not recognized; they are not worth hiding as "unknown language".
+      candidates.push({
+        text: clean,
+        source,
+        lang: detectTextLanguage(clean).language ?? 'az',
+      });
+    }
+  }
+
+  const main = candidates.find(({ lang }) => lang === 'az');
   const abstractAlt: LocalizedText[] = [];
-  for (const { lang, text } of found) {
+  for (const { lang, text } of candidates) {
     // Both APIs often have the same translation; the first one, from Crossref, is cleaner.
     if (lang !== 'az' && !abstractAlt.some((other) => other.lang === lang)) {
       abstractAlt.push({ lang, text });
     }
   }
-  return { abstract: main?.text ?? null, abstractAlt, abstractSource: main?.source ?? null };
+  return {
+    abstract: main?.text ?? null,
+    abstractAlt,
+    abstractSource: main?.source ?? null,
+    outcome,
+  };
 }
 
 /** OpenAlex's order, with what only Crossref states about the same person. */
@@ -147,6 +191,10 @@ export function buildWork(
     .filter(({ lang }) => lang !== 'und' && lang !== languageOf(title))
     .filter(({ lang }) => !titleAlt.some((other) => other.lang === lang));
 
+  const { abstract, abstractAlt, abstractSource } = chooseAbstracts(
+    all.flatMap(({ abstracts }) => abstracts),
+  );
+
   return {
     doi: work.doi,
     doiAlt: duplicates.map(({ doi }) => doi).filter((doi) => doi !== null),
@@ -154,7 +202,9 @@ export function buildWork(
     sourceId: work.sourceId,
     title,
     titleAlt: [...titleAlt, ...translations],
-    ...chooseAbstracts(all.flatMap(({ abstracts }) => abstracts)),
+    abstract,
+    abstractAlt,
+    abstractSource,
     languageConfidence: language.confidence,
     languageSource: language.source,
     dateReceived: first((member) => member.dateReceived),

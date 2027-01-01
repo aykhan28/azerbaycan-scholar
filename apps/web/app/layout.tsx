@@ -17,6 +17,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link href="/">{messages.az.siteName}</Link>
         </header>
         {children}
+        <footer data-pagefind-ignore>
+          <Link href="/licenses/">{messages.az.licenses}</Link>
+        </footer>
       </body>
     </html>
   );

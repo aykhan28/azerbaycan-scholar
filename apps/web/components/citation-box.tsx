@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CITATION_STYLES, RUSSIAN_LOCALE } from '../lib/citation-formats.ts';
+import { CITATION_STYLES, RUSSIAN_LOCALE, type CitationStyle } from '../lib/citation-formats.ts';
 import type { CitationItem } from '../lib/work-metadata.ts';
 
 export interface CitationLabels {
   heading: string;
+  formatsLabel: string;
   copy: string;
   copied: string;
   copyFailed: string;
@@ -14,34 +15,95 @@ export interface CitationLabels {
   failed: string;
 }
 
+type FormatId = 'apa' | 'mla' | 'chicago' | 'harvard' | 'gost' | 'bibtex' | 'ris';
+
+interface FormatOption {
+  id: FormatId;
+  label: string;
+  style?: CitationStyle;
+  extension?: 'bib' | 'ris';
+}
+
 interface Citation {
+  id: FormatId;
   label: string;
   text: string;
   /** File extension, for the formats that reference managers import. */
   extension?: 'bib' | 'ris';
 }
 
-async function buildCitations(item: CitationItem, basePath: string): Promise<Citation[]> {
-  const load = async (file: string) => {
-    const response = await fetch(`${basePath}/csl/${file}`);
-    if (!response.ok) throw new Error(`HTTP ${response.status} for ${file}`);
-    return response.text();
-  };
-  const [formats, locale, ...styles] = await Promise.all([
-    import('../lib/citations.ts'),
-    load(RUSSIAN_LOCALE),
-    ...CITATION_STYLES.map(async (style) => ({ style, xml: await load(style.file) })),
+const FORMAT_OPTIONS: FormatOption[] = [
+  ...CITATION_STYLES.map((style) => ({
+    id: style.id as FormatId,
+    label: style.label,
+    style,
+  })),
+  { id: 'bibtex', label: 'BibTeX', extension: 'bib' },
+  { id: 'ris', label: 'RIS', extension: 'ris' },
+];
+
+type CitationsModule = typeof import('../lib/citations.ts');
+let citationsModule: Promise<CitationsModule> | undefined;
+const cslCache = new Map<string, Promise<string>>();
+let russianLocaleApplied = false;
+
+function loadCitationsModule(): Promise<CitationsModule> {
+  return (citationsModule ??= import('../lib/citations.ts'));
+}
+
+function loadCslFile(basePath: string, file: string): Promise<string> {
+  const key = `${basePath}/csl/${file}`;
+  let pending = cslCache.get(key);
+  if (!pending) {
+    pending = fetch(key).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status} for ${file}`);
+      return response.text();
+    });
+    // Allow retries if a transient network error happens.
+    pending.catch(() => cslCache.delete(key));
+    cslCache.set(key, pending);
+  }
+  return pending;
+}
+
+async function buildSingleCitation(
+  option: FormatOption,
+  item: CitationItem,
+  basePath: string,
+): Promise<Citation> {
+  const formats = await loadCitationsModule();
+  if (option.id === 'bibtex') {
+    return {
+      id: option.id,
+      label: option.label,
+      text: formats.formatBibtex(item),
+      extension: 'bib',
+    };
+  }
+  if (option.id === 'ris') {
+    return {
+      id: option.id,
+      label: option.label,
+      text: formats.formatRis(item),
+      extension: 'ris',
+    };
+  }
+  const style = option.style!;
+  const [styleXml, localeXml] = await Promise.all([
+    loadCslFile(basePath, style.file),
+    style.locale === 'ru-RU' && !russianLocaleApplied
+      ? loadCslFile(basePath, RUSSIAN_LOCALE)
+      : Promise.resolve(null),
   ]);
-  const { setRussianLocale, formatStyle, formatBibtex, formatRis } = formats;
-  setRussianLocale(locale);
-  return [
-    ...styles.map(({ style, xml }) => ({
-      label: style.label,
-      text: formatStyle(item, style, xml),
-    })),
-    { label: 'BibTeX', text: formatBibtex(item), extension: 'bib' },
-    { label: 'RIS', text: formatRis(item), extension: 'ris' },
-  ];
+  if (localeXml !== null && !russianLocaleApplied) {
+    formats.setRussianLocale(localeXml);
+    russianLocaleApplied = true;
+  }
+  return {
+    id: option.id,
+    label: option.label,
+    text: formats.formatStyle(item, style, styleXml),
+  };
 }
 
 function download(name: string, text: string) {
@@ -55,25 +117,49 @@ function download(name: string, text: string) {
 
 export function CitationBox(props: {
   item: CitationItem;
+  defaultApa: string;
   basePath: string;
   labels: CitationLabels;
 }) {
-  const { item, basePath, labels } = props;
-  const [citations, setCitations] = useState<Citation[] | 'failed' | null>(null);
+  const { item, defaultApa, basePath, labels } = props;
+  const [selected, setSelected] = useState<FormatId>('apa');
+  const [loaded, setLoaded] = useState<Partial<Record<FormatId, Citation>>>(() => ({
+    apa: { id: 'apa', label: 'APA', text: defaultApa },
+  }));
+  const [loading, setLoading] = useState<FormatId | null>(null);
+  const [failed, setFailed] = useState<FormatId | null>(null);
   const [status, setStatus] = useState<{ label: string; copied: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const requestId = useRef(0);
 
   useEffect(() => {
-    let current = true;
-    buildCitations(item, basePath).then(
-      (result) => current && setCitations(result),
-      () => current && setCitations('failed'),
-    );
     return () => {
-      current = false;
       clearTimeout(timer.current);
     };
-  }, [item, basePath]);
+  }, []);
+
+  async function selectFormat(id: FormatId) {
+    setSelected(id);
+    setFailed(null);
+    if (loaded[id]) {
+      setLoading(null);
+      return;
+    }
+    const option = FORMAT_OPTIONS.find((candidate) => candidate.id === id);
+    if (!option) return;
+    const currentRequest = ++requestId.current;
+    setLoading(id);
+    try {
+      const citation = await buildSingleCitation(option, item, basePath);
+      if (requestId.current !== currentRequest) return;
+      setLoaded((previous) => ({ ...previous, [id]: citation }));
+      setLoading(null);
+    } catch {
+      if (requestId.current !== currentRequest) return;
+      setLoading(null);
+      setFailed(id);
+    }
+  }
 
   async function copy({ label, text }: Citation) {
     let copied = true;
@@ -87,35 +173,52 @@ export function CitationBox(props: {
     timer.current = setTimeout(() => setStatus(null), 4000);
   }
 
+  const active = loaded[selected];
+  const activeOption =
+    FORMAT_OPTIONS.find((option) => option.id === selected) ?? FORMAT_OPTIONS[0]!;
+
   return (
     <section className="citations" aria-labelledby="citations" data-pagefind-ignore>
       <h2 id="citations">{labels.heading}</h2>
-      {citations === null && <p>{labels.loading}</p>}
-      {citations === 'failed' && <p>{labels.failed}</p>}
-      {Array.isArray(citations) && (
-        <ul>
-          {citations.map((citation) => {
-            const { label, text, extension } = citation;
-            return (
-              <li key={label}>
-                <h3>{label}</h3>
-                {extension ? <pre tabIndex={0}>{text}</pre> : <p>{text}</p>}
-                <div className="actions">
-                  <button type="button" onClick={() => copy(citation)}>
-                    {status?.label === label && status.copied ? labels.copied : labels.copy}
-                    <span className="visually-hidden"> {label}</span>
-                  </button>
-                  {extension && (
-                    <button type="button" onClick={() => download(`${item.id}.${extension}`, text)}>
-                      {labels.download} .{extension}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <div className="citation-formats" role="group" aria-label={labels.formatsLabel}>
+        {FORMAT_OPTIONS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            className={selected === option.id ? 'format-active' : undefined}
+            aria-pressed={selected === option.id}
+            onClick={() => selectFormat(option.id)}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="citation-panel">
+        <h3>{activeOption.label}</h3>
+        {loading === selected && <p>{labels.loading}</p>}
+        {failed === selected && <p>{labels.failed}</p>}
+        {active && loading !== selected && failed !== selected && (
+          <>
+            {active.extension ? <pre tabIndex={0}>{active.text}</pre> : <p>{active.text}</p>}
+            <div className="actions">
+              <button type="button" onClick={() => copy(active)}>
+                {status?.label === active.label && status.copied ? labels.copied : labels.copy}
+                <span className="visually-hidden"> {active.label}</span>
+              </button>
+              {active.extension && (
+                <button
+                  type="button"
+                  onClick={() => download(`${item.id}.${active.extension}`, active.text)}
+                >
+                  {labels.download} .{active.extension}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
       <p role="status" className={status?.copied === false ? undefined : 'visually-hidden'}>
         {status && `${status.label}: ${status.copied ? labels.copied : labels.copyFailed}`}
       </p>

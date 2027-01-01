@@ -3,6 +3,7 @@ import type { Source, Work, WorkInput } from '@azerbaycan-scholar/store';
 import { openTestStore } from '@azerbaycan-scholar/store/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import fixtures from '../test/fixtures/works.json' with { type: 'json' };
+import { formatDefaultApa } from './apa-server.ts';
 import { CITATION_STYLES, RUSSIAN_LOCALE } from './citation-formats.ts';
 import { formatBibtex, formatRis, formatStyle, setRussianLocale } from './citations.ts';
 import { formatDate, publicationDate } from './dates.ts';
@@ -69,6 +70,12 @@ describe.each(['Cyrillic authors', 'translated title', 'no authors'])('citation,
   it('formats RIS', () => {
     const { work, source } = get(name);
     expect(formatRis(toCitationItem(work, source))).toMatchSnapshot();
+  });
+
+  it('pre-renders default APA identically to the client CSL formatter', () => {
+    const { work, source } = get(name);
+    const item = toCitationItem(work, source);
+    expect(formatDefaultApa(item)).toBe(formatStyle(item, CITATION_STYLES[0]!, csl('apa.csl')));
   });
 });
 

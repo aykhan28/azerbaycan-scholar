@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CitationBox } from '../../../components/citation-box.tsx';
+import { formatDefaultApa } from '../../../lib/apa-server.ts';
 import { resolveBasePath, siteUrl } from '../../../lib/base-path.ts';
 import { formatDate } from '../../../lib/dates.ts';
 import { messages, typeLabel } from '../../../lib/i18n.ts';
@@ -42,10 +43,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+function Paragraphs({ text }: { text: string }) {
+  const parts = text.split(/\n+/).filter((part) => part.trim() !== '');
+  if (parts.length <= 1) return <p>{text}</p>;
+  return parts.map((part, index) => <p key={index}>{part}</p>);
+}
+
 function Translations({ texts, as: Tag }: { texts: LocalizedText[]; as: 'p' | 'div' }) {
   return texts.map(({ lang, text }) => (
     <Tag key={lang + text} lang={lang === 'und' ? undefined : lang}>
-      {text}
+      {Tag === 'div' ? <Paragraphs text={text} /> : text}
     </Tag>
   ));
 }
@@ -71,6 +78,8 @@ export default async function WorkPage({ params }: Props) {
   ];
   const published = work.datePublishedOnline ?? work.datePublishedPrint;
   if (!published && work.pubYear) dates.push([t.year, String(work.pubYear)]);
+  const citationItem = toCitationItem(work, source);
+  const defaultApa = formatDefaultApa(citationItem);
   const jsonLd = JSON.stringify(toJsonLd(work, source, siteUrl(`/works/${work.id}/`)));
 
   return (
@@ -144,7 +153,11 @@ export default async function WorkPage({ params }: Props) {
         {(work.abstract || work.abstractAlt.length > 0) && (
           <section aria-labelledby="abstract">
             <h2 id="abstract">{t.abstract}</h2>
-            {work.abstract && <div lang="az">{work.abstract}</div>}
+            {work.abstract && (
+              <div lang="az">
+                <Paragraphs text={work.abstract} />
+              </div>
+            )}
             <Translations texts={work.abstractAlt} as="div" />
           </section>
         )}
@@ -156,10 +169,12 @@ export default async function WorkPage({ params }: Props) {
       </article>
 
       <CitationBox
-        item={toCitationItem(work, source)}
+        item={citationItem}
+        defaultApa={defaultApa}
         basePath={resolveBasePath(process.env.NEXT_PUBLIC_BASE_PATH)}
         labels={{
           heading: t.cite,
+          formatsLabel: t.citationFormats,
           copy: t.copy,
           copied: t.copied,
           copyFailed: t.copyFailed,

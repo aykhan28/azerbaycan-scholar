@@ -15,6 +15,12 @@ export { nameKey } from './name-key.ts';
 export { splitPersonName, type PersonName } from './person-name.ts';
 export { query, type QueryVariant } from './query.ts';
 export { slugify } from './slug.ts';
+export {
+  splitAbstract,
+  splitSentences,
+  type AbstractBlock,
+  type SplitAbstractResult,
+} from './split-abstract.ts';
 export { titleKey } from './title-key.ts';
 export {
   azCyrillicToLatin,

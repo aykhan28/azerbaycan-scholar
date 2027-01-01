@@ -5,7 +5,7 @@ import type { SourceInput, Store } from '@azerbaycan-scholar/store';
 import { openTestStore } from '@azerbaycan-scholar/store/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { splitAuthors, splitNames, withoutOrganizations } from './authors.ts';
-import { chooseTitles, hideEmails, mergeAuthors } from './build-work.ts';
+import { chooseAbstracts, chooseTitles, hideEmails, mergeAuthors } from './build-work.ts';
 import { decideWorks, type Decisions } from './decide-works.ts';
 import { toLandingRecord } from './landing-records.ts';
 import { parseLanguageDecisions } from './language-decisions.ts';
@@ -491,5 +491,27 @@ describe('language review', () => {
     } finally {
       rmSync(directory, { recursive: true });
     }
+  });
+});
+
+describe('chooseAbstracts', () => {
+  it('separates a mixed Russian + Azerbaijani + English abstract into abstract and abstractAlt', () => {
+    const mixed =
+      'В статье представлены результаты исследования фона преморбидных заболеваний у больных острым гепатитом В. ' +
+      'Таким образом, хронические заболевания являются факторами риска развития осложнений у больных острым гепатитом В. ' +
+      'Məqalədə kəskin B virus hepatitli xəstələrdə premorbid fon xəstəliklərinin rolu öyrənilmişdir. ' +
+      'Buna görə də yanaşı gedən xəstəliklərə xüsusi diqqət yetirmək lazımdır. ' +
+      'The article presents the results of a study investigating the role of premorbid diseases in patients with acute hepatitis B. ' +
+      'Therefore, it is necessary to pay special attention to autoimmune and allergic diseases.';
+
+    const result = chooseAbstracts([{ text: mixed, source: 'crossref' }]);
+    expect(result.outcome).toBe('split');
+    expect(result.abstractSource).toBe('crossref');
+    expect(result.abstract).toContain('Məqalədə kəskin B virus hepatitli');
+    expect(result.abstract).not.toContain('острым гепатитом');
+    expect(result.abstract).not.toContain('The article presents');
+    expect(result.abstractAlt.map((item) => item.lang)).toEqual(['ru', 'en']);
+    expect(result.abstractAlt[0]!.text).toContain('острым гепатитом');
+    expect(result.abstractAlt[1]!.text).toContain('The article presents');
   });
 });

@@ -103,12 +103,20 @@ section > div[lang] + div[lang] {
   border-top: 1px solid var(--line);
 }
 
-.citations ul {
-  padding: 0;
-  list-style: none;
+.citations .citation-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
 }
 
-.citations li {
+.citations .citation-formats button.format-active {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.citations .citation-panel {
   padding: 0.75rem 0;
   border-top: 1px solid var(--line);
 }
@@ -118,14 +126,23 @@ section > div[lang] + div[lang] {
   font-size: 1rem;
 }
 
-.citations li p {
-  margin: 0.25rem 0 0.5rem;
+.citations .citation-panel p {
+  margin: 0.4rem 0 0.65rem;
 }
 
 .citations pre {
-  margin: 0.25rem 0 0.5rem;
+  margin: 0.4rem 0 0.65rem;
   overflow-x: auto;
   font-size: 0.85rem;
+}
+
+body > footer {
+  max-width: 42rem;
+  margin: 2rem auto 0;
+  padding: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--muted);
 }
 
 .actions {
