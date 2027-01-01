@@ -4,11 +4,22 @@
 
 An open-source, independent search engine for research written in Azerbaijani.
 
-[Azərbaycanca](#azərbaycanca) · [Contributing](CONTRIBUTING.md) · [Moving to a server](docs/MOVING_TO_A_SERVER.md)
+[Live site](https://aykhan28.github.io/azerbaycan-scholar/) · [Azərbaycanca](#azərbaycanca) · [Contributing](CONTRIBUTING.md) · [Moving to a server](docs/MOVING_TO_A_SERVER.md)
 
-> **Status: first release ready.** Harvesting, normalization, article pages with lazy-loaded
-> citations, Pagefind client-side search, journal pages, the about page, takedown tools, and the
-> GitHub Pages workflow are in place.
+> **Live:** <https://aykhan28.github.io/azerbaycan-scholar/> — **13,026** indexed Azerbaijani-language
+> works across **284** tracked journals, with client-side Latin/Cyrillic/diacritic-insensitive
+> search and one-click citations in 7 formats.
+
+## Highlights
+
+- **Focused on Azerbaijani-language research:** language-filtered metadata from Azerbaijan-based
+  and foreign journals, keeping English and Russian translated titles/abstracts searchable.
+- **Spelling-tolerant Azerbaijani search:** `Məmmədov`, `Mamedov`, `Мамедов`, and `mammadov` all
+  find the same author's works, with filters by year, journal, AAK field, and type.
+- **One-click citations:** APA (pre-rendered without JavaScript), MLA, Chicago, Harvard,
+  GOST R 7.0.5, BibTeX, and RIS (`.bib`/`.ris` download).
+- **Open & respectful:** metadata and publisher links only (zero PDFs hosted), documented takedown
+  process (`data/decisions/suppressed.csv`), and weekly automated updates via GitHub Actions.
 
 ## Purpose
 
@@ -120,9 +131,12 @@ pnpm test
 ## Azərbaycanca
 
 Azerbaycan Scholar Azərbaycan dilində yazılmış elmi işlər üçün açıq mənbəli və
-müstəqil axtarış sistemidir. İlk buraxılış mərhələsi hazırdır: məqalə səhifələri,
-istinadlar, axtarış, jurnal səhifələri, haqqında səhifəsi və silinmə/düzəliş
-alətləri işləyir.
+müstəqil axtarış sistemidir.
+
+- **Canlı sayt:** <https://aykhan28.github.io/azerbaycan-scholar/>
+- **İndeks:** 284 izlənən jurnal üzrə 13.026 Azərbaycan dilli elmi iş
+- **Axtarış:** latın/kiril/diakritik fərqlərinə dözümlü (`Məmmədov`, `Mamedov`, `Мамедов`, `mammadov`), il, jurnal, AAK sahəsi və növ filtrləri
+- **İstinadlar:** APA, MLA, Chicago, Harvard, GOST R 7.0.5, BibTeX və RIS biçimlərində bir kliklə kopyalama və yükləmə
 
 ### Məqsəd
 
