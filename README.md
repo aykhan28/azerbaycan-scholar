@@ -6,8 +6,9 @@ An open-source, independent search engine for research written in Azerbaijani.
 
 [Azərbaycanca](#azərbaycanca)
 
-> **Status: work in progress.** Harvesting, article pages with citations, and client-side
-> search work. Journal and about pages are not built yet, and the site is not published.
+> **Status: work in progress.** Harvesting, article pages with citations, client-side
+> search, journal pages, and the about page work. Takedown CLI and GitHub Pages deployment
+> are next.
 
 ## Purpose
 
@@ -107,7 +108,7 @@ pnpm test
 
 Azerbaycan Scholar Azərbaycan dilində yazılmış elmi işlər üçün açıq mənbəli və
 müstəqil axtarış sistemidir. Layihə hazırlanma mərhələsindədir: məqalə səhifələri,
-istinadlar və axtarış işləyir, jurnal səhifələri hələ əlavə olunmayıb.
+istinadlar, axtarış, jurnal və haqqında səhifələri işləyir.
 
 ### Məqsəd
 

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CITATION_STYLES, RUSSIAN_LOCALE, type CitationStyle } from '../lib/citation-formats.ts';
 import type { CitationItem } from '../lib/work-metadata.ts';
+import { useLocale } from './locale-provider.tsx';
 
 export interface CitationLabels {
   heading: string;
@@ -119,9 +120,20 @@ export function CitationBox(props: {
   item: CitationItem;
   defaultApa: string;
   basePath: string;
-  labels: CitationLabels;
+  labels?: CitationLabels;
 }) {
-  const { item, defaultApa, basePath, labels } = props;
+  const { item, defaultApa, basePath } = props;
+  const { t } = useLocale();
+  const labels: CitationLabels = props.labels ?? {
+    heading: t.cite,
+    formatsLabel: t.citationFormats,
+    copy: t.copy,
+    copied: t.copied,
+    copyFailed: t.copyFailed,
+    download: t.download,
+    loading: t.citationsLoading,
+    failed: t.citationsFailed,
+  };
   const [selected, setSelected] = useState<FormatId>('apa');
   const [loaded, setLoaded] = useState<Partial<Record<FormatId, Citation>>>(() => ({
     apa: { id: 'apa', label: 'APA', text: defaultApa },

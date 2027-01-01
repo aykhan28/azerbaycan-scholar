@@ -15,12 +15,17 @@ try {
     await writeFile(join(directory, `${work.id}.json`), JSON.stringify(toPublicJson(work, source)));
   }
   // Next.js writes every page again as .txt for navigation inside the app, about half of the site.
-  // Links to work pages load the page itself, so on GitHub Pages these copies only take up space.
-  const copies = (await readdir(directory, { recursive: true })).filter((file) =>
-    file.endsWith('.txt'),
-  );
-  for (const file of copies) await rm(join(directory, file));
-  console.log(`${works.length} work JSON files written, ${copies.length} page copies removed`);
+  // Links to work and source pages load the page itself, so on GitHub Pages these copies only take up space.
+  let removed = 0;
+  for (const sub of ['works', 'sources']) {
+    const subDir = resolve(import.meta.dirname, '../out', sub);
+    const copies = (await readdir(subDir, { recursive: true })).filter((file) =>
+      file.endsWith('.txt'),
+    );
+    for (const file of copies) await rm(join(subDir, file));
+    removed += copies.length;
+  }
+  console.log(`${works.length} work JSON files written, ${removed} page copies removed`);
 } finally {
   await store.close();
 }

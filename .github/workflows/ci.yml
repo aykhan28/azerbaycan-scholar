@@ -46,6 +46,8 @@ jobs:
         run: |
           test -f apps/web/out/index.html
           test -f apps/web/out/search/index.html
+          test -f apps/web/out/sources/index.html
+          test -f apps/web/out/about/index.html
           test -f apps/web/out/pagefind/pagefind.js
           grep -q '/azerbaycan-scholar/_next/' apps/web/out/index.html
           du -sh apps/web/out apps/web/out/pagefind

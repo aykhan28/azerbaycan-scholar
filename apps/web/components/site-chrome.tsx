@@ -13,6 +13,8 @@ export function SiteHeader() {
         </Link>
         <nav aria-label="Main">
           <Link href="/search/">{t.search}</Link>
+          <Link href="/sources/">{t.sources}</Link>
+          <Link href="/about/">{t.about}</Link>
           <button
             type="button"
             className="lang-toggle"
@@ -31,7 +33,11 @@ export function SiteFooter() {
   const { t } = useLocale();
   return (
     <footer data-pagefind-ignore>
-      <Link href="/licenses/">{t.licenses}</Link>
+      <nav className="footer-nav" aria-label="Footer">
+        <Link href="/sources/">{t.sources}</Link>
+        <Link href="/about/">{t.about}</Link>
+        <Link href="/licenses/">{t.licenses}</Link>
+      </nav>
     </footer>
   );
 }

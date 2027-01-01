@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CitationBox } from '../../../components/citation-box.tsx';
+import { WorkFacts, WorkText } from '../../../components/work-ui.tsx';
 import { formatDefaultApa } from '../../../lib/apa-server.ts';
 import { resolveBasePath, siteUrl } from '../../../lib/base-path.ts';
-import { formatDate } from '../../../lib/dates.ts';
-import { messages, typeLabel } from '../../../lib/i18n.ts';
+import { messages } from '../../../lib/i18n.ts';
 import { getWorkWithSource, listWorkIds } from '../../../lib/store.ts';
 import {
   abstractPreview,
@@ -64,21 +64,6 @@ export default async function WorkPage({ params }: Props) {
   if (!found) notFound();
   const { work, source } = found;
 
-  const facts: [string, string | null][] = [
-    [t.volume, work.volume],
-    [t.issue, work.issue],
-    [t.pages, work.pages],
-    [t.articleNumber, work.articleNumber],
-    [t.type, typeLabel(work.type, locale)],
-  ];
-  const dates: [string, string | null][] = [
-    [t.dateReceived, work.dateReceived],
-    [t.dateAccepted, work.dateAccepted],
-    [t.datePublishedOnline, work.datePublishedOnline],
-    [t.datePublishedPrint, work.datePublishedPrint],
-  ];
-  const published = work.datePublishedOnline ?? work.datePublishedPrint;
-  if (!published && work.pubYear) dates.push([t.year, String(work.pubYear)]);
   const citationItem = toCitationItem(work, source);
   const defaultApa = formatDefaultApa(citationItem);
   const preview = abstractPreview(work);
@@ -119,7 +104,7 @@ export default async function WorkPage({ params }: Props) {
           </ul>
         ) : (
           <p className="muted" data-pagefind-ignore>
-            {t.noAuthors}
+            <WorkText k="noAuthors" />
           </p>
         )}
 
@@ -167,39 +152,33 @@ export default async function WorkPage({ params }: Props) {
         {work.landingUrl && (
           <p data-pagefind-ignore>
             <a className="button" href={work.landingUrl} target="_blank" rel="noopener">
-              {t.readAtPublisher}
-              <span className="visually-hidden"> ({t.newTab})</span>
+              <WorkText k="readAtPublisher" />
+              <span className="visually-hidden">
+                {' '}
+                (<WorkText k="newTab" />)
+              </span>
             </a>
           </p>
         )}
 
-        <dl data-pagefind-ignore>
-          {[
-            ...facts,
-            ...dates.map(([label, date]) => [label, date && formatDate(date, locale)] as const),
-          ].map(
-            ([label, value]) =>
-              value && (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ),
-          )}
-          {work.doi && (
-            <div>
-              <dt>DOI</dt>
-              <dd>
-                <a href={`https://doi.org/${encodeURI(work.doi)}`}>{work.doi}</a>
-              </dd>
-            </div>
-          )}
-        </dl>
+        <WorkFacts
+          volume={work.volume}
+          issue={work.issue}
+          pages={work.pages}
+          articleNumber={work.articleNumber}
+          type={work.type}
+          dateReceived={work.dateReceived}
+          dateAccepted={work.dateAccepted}
+          datePublishedOnline={work.datePublishedOnline}
+          datePublishedPrint={work.datePublishedPrint}
+          pubYear={work.pubYear}
+          doi={work.doi}
+        />
 
         {(work.abstract || work.abstractAlt.length > 0) && (
           <section aria-labelledby="abstract">
             <h2 id="abstract" data-pagefind-ignore>
-              {t.abstract}
+              <WorkText k="abstract" />
             </h2>
             {work.abstract && (
               <div lang="az" data-pagefind-weight="1">
@@ -224,16 +203,6 @@ export default async function WorkPage({ params }: Props) {
         item={citationItem}
         defaultApa={defaultApa}
         basePath={resolveBasePath(process.env.NEXT_PUBLIC_BASE_PATH)}
-        labels={{
-          heading: t.cite,
-          formatsLabel: t.citationFormats,
-          copy: t.copy,
-          copied: t.copied,
-          copyFailed: t.copyFailed,
-          download: t.download,
-          loading: t.citationsLoading,
-          failed: t.citationsFailed,
-        }}
       />
       <script
         type="application/ld+json"

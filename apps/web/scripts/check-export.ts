@@ -8,7 +8,8 @@ import { findPageProblems } from '../lib/page-problems.ts';
 const out = resolve(import.meta.dirname, '../out');
 const basePath = resolveBasePath(process.env.NEXT_PUBLIC_BASE_PATH);
 const store = await openStore();
-const expected = new Set((await store.listWorks()).map(({ id }) => id));
+const expectedWorks = new Set((await store.listWorks()).map(({ id }) => id));
+const expectedSources = new Set((await store.listSources()).map(({ id }) => id));
 await store.close();
 
 const files = await readdir(out, { recursive: true });
@@ -18,13 +19,25 @@ for (const page of pages) {
   const html = await readFile(join(out, page), 'utf8');
   problems.push(...findPageProblems(html, basePath).map((problem) => `${page}: ${problem}`));
 }
-const built = new Set(
+const builtWorks = new Set(
   pages.flatMap((page) => /^works[/\\]([^/\\]+)[/\\]index\.html$/.exec(page)?.[1] ?? []),
 );
-for (const id of expected) if (!built.has(id)) problems.push(`No page for work ${id}`);
-for (const id of built) if (!expected.has(id)) problems.push(`Page for hidden work ${id}`);
+const builtSources = new Set(
+  pages.flatMap((page) => /^sources[/\\]([^/\\]+)[/\\]index\.html$/.exec(page)?.[1] ?? []),
+);
+for (const id of expectedWorks) if (!builtWorks.has(id)) problems.push(`No page for work ${id}`);
+for (const id of builtWorks)
+  if (!expectedWorks.has(id)) problems.push(`Page for hidden work ${id}`);
+for (const id of expectedSources) {
+  if (!builtSources.has(id)) problems.push(`No page for source ${id}`);
+}
+for (const required of ['sources/index.html', 'about/index.html', 'search/index.html']) {
+  if (!pages.includes(required)) problems.push(`Missing required page ${required}`);
+}
 
-console.log(`${pages.length} pages checked, ${built.size} of them works`);
+console.log(
+  `${pages.length} pages checked, ${builtWorks.size} works, ${builtSources.size} sources`,
+);
 if (problems.length > 0) {
   console.error(problems.slice(0, 50).join('\n'));
   console.error(`${problems.length} problems`);
