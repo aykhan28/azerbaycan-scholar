@@ -1,0 +1,124 @@
+name: Harvest and Deploy
+
+on:
+  schedule:
+    # Weekly on Sunday at 03:00 UTC.
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      skip_harvest:
+        description: 'Skip OpenAlex/Crossref harvesting and rebuild from data-latest'
+        type: boolean
+        default: false
+      source:
+        description: 'Optional single source id to harvest (leave empty for --all)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: harvest-and-deploy
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+  NEXT_PUBLIC_BASE_PATH: /azerbaycan-scholar
+  NEXT_PUBLIC_SITE_ORIGIN: https://aykhan28.github.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download latest data store from data-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/build
+          if gh release view data-latest >/dev/null 2>&1; then
+            if gh release download data-latest --pattern 'scholar.sqlite' --dir data/build --clobber; then
+              echo "Downloaded scholar.sqlite from data-latest"
+              ls -lh data/build/scholar.sqlite
+            elif gh release download data-latest --pattern 'scholar.sqlite.gz' --dir data/build --clobber; then
+              gunzip -f data/build/scholar.sqlite.gz
+              echo "Downloaded and unpacked scholar.sqlite.gz from data-latest"
+              ls -lh data/build/scholar.sqlite
+            else
+              echo "Release data-latest has no scholar.sqlite asset; starting empty"
+            fi
+          else
+            echo "Release data-latest does not exist yet; starting empty"
+          fi
+
+      - name: Migrate store and sync sources
+        run: |
+          pnpm store:migrate
+          pnpm harvest sources:sync
+
+      - name: Harvest OpenAlex and Crossref
+        if: ${{ inputs.skip_harvest != true }}
+        env:
+          HARVESTER_CONTACT_EMAIL: ${{ secrets.HARVESTER_CONTACT_EMAIL }}
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          TARGET_SOURCE: ${{ inputs.source }}
+        run: |
+          if [ -n "$TARGET_SOURCE" ]; then
+            pnpm harvest run --api openalex --source "$TARGET_SOURCE" --resume
+            pnpm harvest run --api crossref --source "$TARGET_SOURCE" --resume
+          else
+            pnpm harvest run --api openalex --all --resume
+            pnpm harvest run --api crossref --all --resume
+          fi
+
+      - name: Normalize harvested records into works
+        run: pnpm harvest normalize
+
+      - name: Upload updated data store to data-latest release
+        if: ${{ inputs.skip_harvest != true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view data-latest >/dev/null 2>&1; then
+            gh release create data-latest \
+              --title "Latest harvested data" \
+              --notes "Automated SQLite snapshot for Azerbaycan Scholar. Metadata and outbound links only; no PDFs."
+          fi
+          gh release upload data-latest data/build/scholar.sqlite --clobber
+
+      - name: Build static site and Pagefind index
+        run: |
+          pnpm --filter web build
+          pnpm --filter web check
+          du -sh apps/web/out apps/web/out/pagefind | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
