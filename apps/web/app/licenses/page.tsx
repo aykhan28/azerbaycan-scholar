@@ -38,7 +38,7 @@ export default function LicensesPage() {
             <strong>Citation.js</strong> (<code>@citation-js/*</code>) — MIT.
           </li>
           <li>
-            <strong>Next.js</strong> və <strong>React</strong> — MIT.
+            <strong>Next.js</strong>, <strong>React</strong> və <strong>Pagefind</strong> — MIT.
           </li>
           <li>
             <strong>better-sqlite3</strong> və <strong>Zod</strong> — MIT.
@@ -66,7 +66,8 @@ export default function LicensesPage() {
           </li>
           <li>
             <strong>Citation.js</strong> (<code>@citation-js/*</code>), <strong>Next.js</strong>,{' '}
-            <strong>React</strong>, <strong>better-sqlite3</strong>, <strong>Zod</strong> — MIT.
+            <strong>React</strong>, <strong>Pagefind</strong>, <strong>better-sqlite3</strong>,{' '}
+            <strong>Zod</strong> — MIT.
           </li>
         </ul>
       </section>

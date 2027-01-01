@@ -9,6 +9,7 @@ import { formatDate } from '../../../lib/dates.ts';
 import { messages, typeLabel } from '../../../lib/i18n.ts';
 import { getWorkWithSource, listWorkIds } from '../../../lib/store.ts';
 import {
+  abstractPreview,
   highwireTags,
   spellingVariants,
   toCitationItem,
@@ -80,25 +81,35 @@ export default async function WorkPage({ params }: Props) {
   if (!published && work.pubYear) dates.push([t.year, String(work.pubYear)]);
   const citationItem = toCitationItem(work, source);
   const defaultApa = formatDefaultApa(citationItem);
+  const preview = abstractPreview(work);
+  const authorSummary = work.authors.map(({ name }) => name).join('; ');
   const jsonLd = JSON.stringify(toJsonLd(work, source, siteUrl(`/works/${work.id}/`)));
 
   return (
     <main>
       <article data-pagefind-body>
-        <h1 lang="az">{work.title}</h1>
-        <div className="translated-titles">
-          <Translations texts={work.titleAlt} as="p" />
-        </div>
+        <h1 lang="az" data-pagefind-weight="10" data-pagefind-meta="title">
+          {work.title}
+        </h1>
+        {work.titleAlt.length > 0 && (
+          <div className="translated-titles" data-pagefind-weight="0.5">
+            <Translations texts={work.titleAlt} as="p" />
+          </div>
+        )}
 
         {work.authors.length > 0 ? (
-          <ul className="authors" aria-label={t.authors}>
+          <ul className="authors" aria-label={t.authors} data-pagefind-weight="5">
             {work.authors.map(({ name, orcid }, index) => (
               <li key={index}>
                 {name}
                 {orcid && (
                   <>
                     {' '}
-                    <a href={`https://orcid.org/${orcid}`} aria-label={`ORCID: ${name}`}>
+                    <a
+                      data-pagefind-ignore
+                      href={`https://orcid.org/${orcid}`}
+                      aria-label={`ORCID: ${name}`}
+                    >
                       ORCID
                     </a>
                   </>
@@ -112,11 +123,46 @@ export default async function WorkPage({ params }: Props) {
           </p>
         )}
 
+        {work.keywords.length > 0 && (
+          <ul className="keywords" aria-label={t.keywords} data-pagefind-weight="5">
+            {work.keywords.map((keyword, index) => (
+              <li key={index}>{keyword}</li>
+            ))}
+          </ul>
+        )}
+
         <p className="source">
-          <Link href={`/sources/${source.id}/`} prefetch={false}>
+          <Link
+            href={`/sources/${source.id}/`}
+            prefetch={false}
+            data-pagefind-meta="source"
+            data-pagefind-filter="source"
+          >
             {source.nameOriginal}
           </Link>
         </p>
+
+        {/* Filter, sort and display metadata for Pagefind search cards. */}
+        {authorSummary && <span hidden data-pagefind-meta={`authors:${authorSummary}`} />}
+        {work.pubYear !== null ? (
+          <span
+            hidden
+            data-pagefind-meta={`year:${work.pubYear}`}
+            data-pagefind-filter={`year:${work.pubYear}`}
+            data-pagefind-sort={`year:${work.pubYear}`}
+          />
+        ) : (
+          <span hidden data-pagefind-sort="year:0" />
+        )}
+        <span
+          hidden
+          data-pagefind-meta={`type:${work.type}`}
+          data-pagefind-filter={`type:${work.type}`}
+        />
+        {source.aakFields.map((field) => (
+          <span key={field} hidden data-pagefind-filter={`aak_field:${field}`} />
+        ))}
+        {preview && <span hidden data-pagefind-meta={`abstract:${preview}`} />}
 
         {work.landingUrl && (
           <p data-pagefind-ignore>
@@ -152,13 +198,19 @@ export default async function WorkPage({ params }: Props) {
 
         {(work.abstract || work.abstractAlt.length > 0) && (
           <section aria-labelledby="abstract">
-            <h2 id="abstract">{t.abstract}</h2>
+            <h2 id="abstract" data-pagefind-ignore>
+              {t.abstract}
+            </h2>
             {work.abstract && (
-              <div lang="az">
+              <div lang="az" data-pagefind-weight="1">
                 <Paragraphs text={work.abstract} />
               </div>
             )}
-            <Translations texts={work.abstractAlt} as="div" />
+            {work.abstractAlt.length > 0 && (
+              <div data-pagefind-weight="0.5">
+                <Translations texts={work.abstractAlt} as="div" />
+              </div>
+            )}
           </section>
         )}
 

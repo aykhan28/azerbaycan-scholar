@@ -45,5 +45,7 @@ jobs:
       - name: Check the static export
         run: |
           test -f apps/web/out/index.html
+          test -f apps/web/out/search/index.html
+          test -f apps/web/out/pagefind/pagefind.js
           grep -q '/azerbaycan-scholar/_next/' apps/web/out/index.html
-          du -sh apps/web/out
+          du -sh apps/web/out apps/web/out/pagefind

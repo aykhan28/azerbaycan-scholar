@@ -4,10 +4,12 @@ export type Locale = (typeof locales)[number];
 const az = {
   siteName: 'Azerbaycan Scholar',
   tagline: 'Azərbaycan dilində elmi işlər üçün açıq mənbəli axtarış sistemi',
-  status: 'Sayt hazırlanır. Axtarış hələ işləmir.',
+  status:
+    'Azərbaycan dilində indekslənmiş elmi məqalələr arasında başlıq, müəllif və xülasə üzrə axtarış edin.',
   linksOnly:
     'Biz yalnız metaməlumatları göstərir və orijinal nəşrə keçid veririk. PDF faylları saxlamırıq.',
   authors: 'Müəlliflər',
+  keywords: 'Açar sözlər',
   noAuthors: 'Müəllif məlumatı yoxdur',
   volume: 'Cild',
   issue: 'Nömrə',
@@ -31,6 +33,36 @@ const az = {
   citationsLoading: 'İstinad hazırlanır…',
   citationsFailed: 'İstinadı hazırlamaq mümkün olmadı.',
   licenses: 'Lisenziyalar',
+  search: 'Axtarış',
+  searchLabel: 'Elmi işlərdə axtar',
+  searchPlaceholder: 'Başlıq, müəllif və ya açar söz…',
+  searchButton: 'Axtar',
+  searchPrompt:
+    'Başlıq, müəllif adı (latın və ya kiril) və ya mövzu daxil edin, yaxud filtr seçin.',
+  searchLoading: 'Axtarılır…',
+  searchIndexFailed:
+    'Axtarış indeksi yüklənmədi. Statik quruluşda (pnpm --filter web build && preview) sınayın.',
+  resultsCount: '{count} nəticə tapıldı',
+  noResults: 'Heç nə tapılmadı',
+  noResultsHint:
+    'Sözün yazılışını yoxlayın, daha az və ya ümumi sözlə sınayın (məs. Məmmədov, Mamedov, Мамедов) və ya aktiv filtrləri təmizləyin.',
+  filters: 'Filtrlər',
+  filterYear: 'İl',
+  filterSource: 'Jurnal',
+  filterAakField: 'AAK sahəsi',
+  filterType: 'Növ',
+  allOptions: 'Hamısı',
+  clearFilters: 'Filtrləri təmizlə',
+  sortBy: 'Sıralama',
+  sortRelevance: 'Uyğunluq',
+  sortYearDesc: 'İl (yenidən köhnəyə)',
+  sortYearAsc: 'İl (köhnədən yeniyə)',
+  paginationLabel: 'Səhifələmə',
+  previousPage: 'Əvvəlki',
+  nextPage: 'Növbəti',
+  pageOf: 'Səhifə {page} / {total}',
+  switchLanguage: 'İngilis dilinə keç',
+  switchLanguageShort: 'EN',
   typeArticle: 'Məqalə',
   typeConferencePaper: 'Konfrans materialı',
   typeBookReview: 'Kitab rəyi',
@@ -45,9 +77,10 @@ export type Messages = typeof az;
 const en: Messages = {
   siteName: 'Azerbaycan Scholar',
   tagline: 'An open-source search engine for research written in Azerbaijani',
-  status: 'This site is under construction. Search is not available yet.',
+  status: 'Search indexed Azerbaijani research by title, author, journal, or abstract.',
   linksOnly: 'We show metadata and link to the original publication. We do not host PDFs.',
   authors: 'Authors',
+  keywords: 'Keywords',
   noAuthors: 'No author information',
   volume: 'Volume',
   issue: 'Issue',
@@ -71,6 +104,35 @@ const en: Messages = {
   citationsLoading: 'Preparing citation…',
   citationsFailed: 'The citation could not be prepared.',
   licenses: 'Licenses',
+  search: 'Search',
+  searchLabel: 'Search research works',
+  searchPlaceholder: 'Title, author, or topic…',
+  searchButton: 'Search',
+  searchPrompt: 'Enter a title, author name (Latin or Cyrillic), or topic, or pick a filter.',
+  searchLoading: 'Searching…',
+  searchIndexFailed:
+    'The search index could not be loaded. Try serving the built site (pnpm --filter web build && preview).',
+  resultsCount: '{count} results found',
+  noResults: 'No results found',
+  noResultsHint:
+    'Check your spelling, try fewer or broader words (e.g. Məmmədov, Mamedov, Мамедов), or clear active filters.',
+  filters: 'Filters',
+  filterYear: 'Year',
+  filterSource: 'Journal',
+  filterAakField: 'AAK field',
+  filterType: 'Type',
+  allOptions: 'All',
+  clearFilters: 'Clear filters',
+  sortBy: 'Sort by',
+  sortRelevance: 'Relevance',
+  sortYearDesc: 'Year (newest first)',
+  sortYearAsc: 'Year (oldest first)',
+  paginationLabel: 'Pagination',
+  previousPage: 'Previous',
+  nextPage: 'Next',
+  pageOf: 'Page {page} of {total}',
+  switchLanguage: 'Switch to Azerbaijani',
+  switchLanguageShort: 'AZ',
   typeArticle: 'Article',
   typeConferencePaper: 'Conference paper',
   typeBookReview: 'Book review',
@@ -94,4 +156,10 @@ const TYPE_LABELS: Record<string, keyof Messages> = {
 
 export function typeLabel(type: string, locale: Locale): string {
   return messages[locale][TYPE_LABELS[type] ?? 'typeOther'];
+}
+
+export function formatMessage(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) =>
+    key in values ? String(values[key]) : match,
+  );
 }

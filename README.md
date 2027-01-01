@@ -6,8 +6,8 @@ An open-source, independent search engine for research written in Azerbaijani.
 
 [Azərbaycanca](#azərbaycanca)
 
-> **Status: work in progress.** Harvesting and article pages with citations work.
-> Search and journal pages are not built yet, and the site is not published.
+> **Status: work in progress.** Harvesting, article pages with citations, and client-side
+> search work. Journal and about pages are not built yet, and the site is not published.
 
 ## Purpose
 
@@ -35,7 +35,7 @@ Requirements: Node.js 22 (22.18 or newer) and [pnpm](https://pnpm.io/installatio
 pnpm install
 pnpm store:migrate         # create data/build/scholar.sqlite
 pnpm --filter web dev       # development server
-pnpm --filter web build     # static export into apps/web/out
+pnpm --filter web build     # static export + Pagefind search index into apps/web/out
 pnpm --filter web preview   # serve apps/web/out locally
 ```
 
@@ -106,8 +106,8 @@ pnpm test
 ## Azərbaycanca
 
 Azerbaycan Scholar Azərbaycan dilində yazılmış elmi işlər üçün açıq mənbəli və
-müstəqil axtarış sistemidir. Layihə hazırlanma mərhələsindədir: hələlik yalnız
-ilkin ana səhifə var, axtarış işləmir.
+müstəqil axtarış sistemidir. Layihə hazırlanma mərhələsindədir: məqalə səhifələri,
+istinadlar və axtarış işləyir, jurnal səhifələri hələ əlavə olunmayıb.
 
 ### Məqsəd
 
@@ -143,4 +143,5 @@ Sayt <http://localhost:3000/azerbaycan-scholar/> ünvanında açılır.
 - **citeproc-js** (used through Citation.js): **CPAL-1.0** or **AGPL-3.0** (Frank Bennett).
 - **Citation.js** (`@citation-js/core`, `plugin-csl`, `plugin-bibtex`, `plugin-ris`): **MIT**.
 - **Next.js** and **React**: **MIT**.
+- **Pagefind**: **MIT**.
 - **better-sqlite3** and **Zod**: **MIT**.

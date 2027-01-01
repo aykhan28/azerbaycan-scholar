@@ -165,3 +165,14 @@ export function spellingVariants(work: Work): string {
   );
   return [...variants].filter((word) => word.length > 1 && !shown.has(word)).join(' ');
 }
+
+/** First lines of the abstract for search result cards, never leaking hidden search tokens. */
+export function abstractPreview(work: Pick<Work, 'abstract' | 'abstractAlt'>, max = 280): string {
+  const raw = work.abstract ?? work.abstractAlt[0]?.text ?? '';
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  const trimmed = (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd();
+  return `${trimmed}…`;
+}
